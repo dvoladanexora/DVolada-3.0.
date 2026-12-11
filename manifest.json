@@ -1,8 +1,8 @@
 {
-  "revision": 2500,
-  "label": "2.5",
+  "revision": 2600,
+  "label": "2.6",
   "minNative": 28,
-  "notes": "Venta rápida con cámara ZXing nativa integrada, apertura automática, lectura continua, linterna y pausa. Conserva carrito, búsqueda y código manual.",
-  "commit": "01ef4446d75d9634ecbacdd492227410edc82d3c",
-  "sha256": "0265256ae4f30918df3f777d3990af18cc87b467c84020a11cd8b9542d964138"
+  "notes": "Aviso de actualización sobrepuesto, botones Actualizar ahora y Más tarde, descarga verificada y respaldo previo. No interrumpe ventas, cámara, conversaciones ni formularios.",
+  "commit": "3fb14ba598e62d2ff03a7b589fa0c7431c33806c",
+  "sha256": "7fa561185043241b208ea6f90bc2e5f50b21d0fdc833f14ffc02452466f14e44"
 }

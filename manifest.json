@@ -1,8 +1,8 @@
 {
-  "revision": 2602,
-  "label": "2.6.2",
-  "minNative": 30,
-  "notes": "Venta rápida: botón Agregar manual, búsqueda por nombre, categoría o código, filtro Sin código, fotos, precio, existencias y total del carrito. Conserva pitido y cámara nativa.",
-  "commit": "38eadba3619e98e8ecd493f139155dfcc5fac6fc",
-  "sha256": "9e14838cdb7f91480b4f55538d0fe8880d1a1b45504a1e9b6e19d6f9156f6e82"
+  "revision": 2603,
+  "label": "2.6.3",
+  "minNative": 32,
+  "notes": "Símbolo naranja original de Dvolada adaptado a Pulpe Go: encabezado, panel lateral, pantalla de acceso e icono Android. Conserva morado y nombre Nexora System.",
+  "commit": "f1dc37a346d39ae84366cc484337a306d8f62e9f",
+  "sha256": "7f3f7d5c3897901d4f82b58f2558fa9653baea34887c8b36aeb3fb6398c48316"
 }

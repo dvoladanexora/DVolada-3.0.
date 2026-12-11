@@ -1,8 +1,8 @@
 {
-  "revision": 2901,
-  "label": "2.9.1",
-  "minNative": 37,
-  "notes": "Respaldo inteligente cada 5 minutos solo con cambios, apertura/cierre y recuperación de internet; sincronización con vendedor activo, sin copias duplicadas y con contador.",
-  "commit": "0bf7a57cd32a2021a95632d7d14180404ffcfb70",
-  "sha256": "1b2a9b63e0c113f08f14433e7c43b04360e85c1263e0b670861162d932b51a6f"
+  "revision": 2902,
+  "label": "2.9.2",
+  "minNative": 38,
+  "notes": "Modo local sin internet, sesión de nube cifrada opcional, respaldo por cambios con revisión y compresión de nuevas fotos.",
+  "commit": "7f76ecfb245874a559cbba5486a1ca7e132bea16",
+  "sha256": "22f0494b71f9f02061c4279c42b0694d358c6e894b5c03733854ef5143b12eb7"
 }

@@ -1,8 +1,8 @@
 {
-  "revision": 1900,
-  "label": "1.9",
-  "minNative": 20,
-  "notes": "Configuración de usuarios, permisos individuales, turnos por empleado, fondo inicial, arqueo, cierre con diferencias y cambio de usuario.",
-  "commit": "17e1689edc6cdc3554b3f3a43c9dca25acb83af9",
-  "sha256": "ff216c15a421439bcb5a14350844385c7342de6280528f26ad28acf0b1b298c1"
+  "revision": 2000,
+  "label": "2.0",
+  "minNative": 21,
+  "notes": "Comprobante renovado con logo de empresa, formato térmico 58/80 mm y versión monocromática de impresión. Anulación exclusiva de administrador con motivo y registro, bloqueo nativo de anulación por vendedores.",
+  "commit": "0f70a67182688c92828bd8e14edb8581f5b83290",
+  "sha256": "6bd217f5edc71265cb7e1371c62cdfba581e2ae3e7492a663235b49641d999d8"
 }

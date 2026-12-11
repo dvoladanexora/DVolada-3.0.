@@ -1,4 +1,4 @@
-name: Generar APK De Bolada Pulpe Go - Nexora System
+name: Generar APK Dvolada Pulpe Go - Nexora System
 on:
   workflow_dispatch:
   push:
@@ -22,8 +22,8 @@ jobs:
         with:
           gradle-version: '8.7'
       - run: gradle :app:assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk De-Bolada-Pulpe-Go-v1.1.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Dvolada-Pulpe-Go-v1.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: De-Bolada-Pulpe-Go-v1.1-APK
-          path: De-Bolada-Pulpe-Go-v1.1.apk
+          name: Dvolada-Pulpe-Go-v1.1-APK
+          path: Dvolada-Pulpe-Go-v1.1.apk

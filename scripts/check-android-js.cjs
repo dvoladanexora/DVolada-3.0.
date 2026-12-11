@@ -30,3 +30,5 @@ for(const name of ['subscriptionPage','renderPayPal','paypalAction','receivePayP
 for(const name of ['embeddedNativeScan','syncNativeRapid','receiveRapidNativeCode','nativeRapidLifecycle','rapidCameraStart'])assert(h.includes(name),name);
 
 for(const name of ['updateOverlay','maybeUpdatePopup','updatePopupAction','closeUpdatePopup'])assert(h.includes(name),name);
+
+assert(h.includes('rapidScanBeep'));assert(h.includes('if(playSound)rapidBeep()'));

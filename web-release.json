@@ -1,6 +1,6 @@
 {
-  "revision": 2600,
-  "label": "2.6",
-  "minNative": 28,
-  "notes": "Aviso de actualización sobrepuesto, botones Actualizar ahora y Más tarde, descarga verificada y respaldo previo. No interrumpe ventas, cámara, conversaciones ni formularios."
+  "revision": 2601,
+  "label": "2.6.1",
+  "minNative": 30,
+  "notes": "Pitido nativo corto y vibración al agregar un producto por código en Venta rápida. No suena si el producto no se agrega o se suprime una lectura repetida."
 }

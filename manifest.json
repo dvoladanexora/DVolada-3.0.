@@ -1,8 +1,8 @@
 {
-  "revision": 2600,
-  "label": "2.6",
-  "minNative": 28,
-  "notes": "Aviso de actualización sobrepuesto, botones Actualizar ahora y Más tarde, descarga verificada y respaldo previo. No interrumpe ventas, cámara, conversaciones ni formularios.",
-  "commit": "3fb14ba598e62d2ff03a7b589fa0c7431c33806c",
-  "sha256": "7fa561185043241b208ea6f90bc2e5f50b21d0fdc833f14ffc02452466f14e44"
+  "revision": 2601,
+  "label": "2.6.1",
+  "minNative": 30,
+  "notes": "Pitido nativo corto y vibración al agregar un producto por código en Venta rápida. No suena si el producto no se agrega o se suprime una lectura repetida.",
+  "commit": "972f23ad1d94e7037286e29880c61b133411821f",
+  "sha256": "c6772d3115cabda852eea9271b20ba05b3934254d6f46408272be8f8050ec45c"
 }

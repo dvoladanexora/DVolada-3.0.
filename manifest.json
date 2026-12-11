@@ -1,8 +1,8 @@
 {
-  "revision": 1501,
-  "label": "1.5.1",
-  "minNative": 15,
-  "notes": "Lector mejorado: mayor resolución, enfoque continuo cuando la cámara lo admite, reenfoque al tocar, linterna, lectura desde fotos, registro directo y aviso de códigos duplicados.",
-  "commit": "ad6617ac47f72e7adffbc6c2bb975917a29830a0",
-  "sha256": "9af6fb8471d923f81ea28150b7853b1cfdf664b733ea4bbb2624a0c9077497c3"
+  "revision": 1600,
+  "label": "1.6",
+  "minNative": 16,
+  "notes": "Escáner nativo Android con enfoque continuo, linterna y lectura directa de UPC/EAN, QR y otros formatos; lector alternativo con búsqueda intensiva y franjas de imagen.",
+  "commit": "991554c2af4b0457d0070c46e2bfd7674a5b2574",
+  "sha256": "a3a845faadf1d1665376e2aac9d46b8b9a2046afdca17c3b96d964c2caf07d4a"
 }

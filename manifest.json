@@ -1,8 +1,8 @@
 {
-  "revision": 2400,
-  "label": "2.4",
-  "minNative": 27,
-  "notes": "Módulo Suscripción y pagos de PayPal, primer mes gratis y US$11.15 mensuales, verificación por servidor Supabase, pruebas sin bloquear ventas ni datos existentes.",
-  "commit": "41ae0dba46fab95165be381be5ae4ca318ad7c92",
-  "sha256": "80f45400c9dcebc373b3e4f9ffb346a5a122a684d5c7a3f5eca29b2bd141e122"
+  "revision": 2500,
+  "label": "2.5",
+  "minNative": 28,
+  "notes": "Venta rápida con cámara ZXing nativa integrada, apertura automática, lectura continua, linterna y pausa. Conserva carrito, búsqueda y código manual.",
+  "commit": "01ef4446d75d9634ecbacdd492227410edc82d3c",
+  "sha256": "0265256ae4f30918df3f777d3990af18cc87b467c84020a11cd8b9542d964138"
 }

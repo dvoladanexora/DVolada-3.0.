@@ -1,6 +1,6 @@
 {
-  "revision": 2902,
-  "label": "2.9.2",
-  "minNative": 38,
-  "notes": "Modo local sin internet, sesión de nube cifrada opcional, respaldo por cambios con revisión y compresión de nuevas fotos."
+  "revision": 2903,
+  "label": "2.9.3",
+  "minNative": 39,
+  "notes": "18 colores de interfaz, seis fluorescentes, selector personalizado, vista previa, modo claro/oscuro y preferencia local sin respaldo adicional."
 }

@@ -48,3 +48,6 @@ for(const n of ['orderReceiptPlan','orderReceivePanel','saveOrderReceive','previ
 for(const n of ['cloudCountdownText','cloudState.autoNative','Próximo respaldo'])assert(h.includes(n),n);
 
 for(const n of ['cloudLoginRemember','refreshConnectionOnly','lastSendMode'])assert(h.includes(n),n);
+
+for(const n of ['appearancePalettes','openAppearance','appearanceColors','Color personalizado','Colores fluorescentes','setAppearance'])assert(h.includes(n),n);
+const appearanceSource=h.slice(h.indexOf('const appearancePalettes'),h.indexOf('function readAppearance'));const checks=new Function(appearanceSource+';return appearancePalettes.flatMap(([n,c])=>[false,true].map(d=>{let v=appearanceColors(c,d);return [themeContrast(v.a,v.fg),themeContrast(v.header,v.fg),themeContrast(v.p,v.card),themeContrast(v.p,v.bg)]}))')();assert(checks.length===36);assert(checks.every(x=>x.every(v=>v>=4.5)));

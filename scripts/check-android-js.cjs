@@ -4,3 +4,5 @@ for(const name of ['panelToggle','sidebarBackdrop','syncSidebar','closeMobileSid
 for(const name of ['updatesPage','initializeUpdater','updateEvent','safeUpdate','rollbackSystemUpdate'])assert(h.includes(name),name);console.log('Actualizador presente');
 
 for(const name of ['cloudPage','cloudLogin','cloudUpload','cloudDownload','cloudEvent','cloudMarkDirty'])assert(h.includes(name),name);console.log('Controles de Supabase presentes');
+
+for(const name of ['requestScanCamera','configureScanFocus','applyScannedProductCode','scanProductImage','productBarcodeFile'])assert(h.includes(name),name);

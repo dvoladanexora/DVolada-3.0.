@@ -1,8 +1,8 @@
 {
-  "revision": 2800,
-  "label": "2.8",
-  "minNative": 34,
-  "notes": "Arqueo por billetes y monedas hondureñas, formas de pago visibles en venta rápida y clásica, comprobación de tarjeta y transferencia, detalle de cierres.",
-  "commit": "cac195dd8141ceeb56e81eda2fd7c399db16e669",
-  "sha256": "68f61f78feef45aa3c214fb50a12c38891f30c5af6177a169504cb9a72a559d9"
+  "revision": 2900,
+  "label": "2.9",
+  "minNative": 36,
+  "notes": "Pedidos con recepción editable, entregas parciales, faltantes, costos reales, PDF de pedido con ubicación de entrega y envío por apps de Android.",
+  "commit": "9fac7665ad4e69b64dac437a9f8b29b105e56240",
+  "sha256": "e64fa99e3d6d536e098c766d60e8d9877e1d73773703e98f4f8b77342455a0ba"
 }

@@ -1,0 +1,8 @@
+.pulpe-web-banner{padding:.45rem .85rem;background:#21130a;color:white;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;position:relative;z-index:50;font:600 .82rem system-ui}
+.pulpe-web-banner a,.cloud-page a{color:#ffd0a0}.pulpe-web-banner span{font-weight:400}
+.cloud-page{background:#24150e;color:#fff;font:16px system-ui;margin:0;padding:1.5rem}
+.cloud-page main{max-width:34rem;padding:1.4rem;margin:1.3rem auto;background:#3d2518;border-radius:1rem}
+.cloud-page :is(input,button){font:inherit;padding:.55rem;border-radius:.3rem}.cloud-page form{display:grid;gap:.8rem}
+.cloud-page label{display:grid;gap:.3rem}.cloud-page button{color:#261507;background:#fec496;border:0;cursor:pointer}
+.cloud-page :focus-visible{outline:3px solid #fff;outline-offset:3px}
+.cloud-page [hidden]{display:none!important}

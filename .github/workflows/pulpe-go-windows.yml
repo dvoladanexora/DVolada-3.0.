@@ -1,0 +1,102 @@
+name: Pulpe Go – Windows
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Prueba sin datos reales, o PWA HTTPS revisada y publicada"
+        type: choice
+        options: [prueba-local, pwa-publicada]
+        default: prueba-local
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verificar compilador fijo
+        shell: pwsh
+        run: |
+          $zip="$env:RUNNER_TEMP\pulpe-go-toolchain.zip"
+          Invoke-WebRequest 'https://go.dev/dl/go1.26.12.windows-amd64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '9c7ccefaccc9865cc5493fb02f6eddc053d45acbc6e86f30ab6c400613d7fcf4') { throw 'Huella de Go incorrecta' }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\pulpe-go-toolchain"
+          "$env:RUNNER_TEMP\pulpe-go-toolchain\go\bin" >> $env:GITHUB_PATH
+      - name: Validar y generar ejecutables
+        shell: pwsh
+        working-directory: pulpe-go-windows
+        env:
+          BUILD_MODE: ${{ inputs.mode }}
+          CGO_ENABLED: '0'
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          if ($env:BUILD_MODE -eq 'pwa-publicada') {
+            $configured = @(Get-Content pwa-origin.txt | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+            if ($configured.Count -ne 1) { throw 'Elegí y verificá primero la dirección HTTPS de la PWA.' }
+            $env:PULPE_PWA_URL = $configured[0]
+            go test -count=1 ./...
+            if ($LASTEXITCODE -ne 0) { throw 'La URL de compilación no está permitida.' }
+            $target = $env:PULPE_PWA_URL
+            $page = Invoke-WebRequest -Uri $target -MaximumRedirection 0 -TimeoutSec 15
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'Pulpe Go' -or $page.Content -notmatch 'rel=["'']manifest["'']') { throw 'El destino no expone la PWA que se espera.' }
+            $manifestUri = [System.Uri]::new([System.Uri]$target, 'manifest.webmanifest')
+            $manifestResponse = Invoke-WebRequest -Uri $manifestUri -MaximumRedirection 0 -TimeoutSec 15
+            if ($manifestResponse.StatusCode -ne 200) { throw 'El manifest no pudo ser verificado.' }
+            $manifest = $manifestResponse.Content | ConvertFrom-Json
+            if ($manifest.name -notmatch 'Pulpe Go' -or $manifest.scope -ne './' -or $manifest.start_url -ne './') { throw 'El manifest no tiene el alcance esperado.' }
+            $test = 'no'
+            $name = 'Dvolada-Pulpe-Go'
+          } elseif ($env:BUILD_MODE -eq 'prueba-local') {
+            $target = 'http://127.0.0.1:4177/'
+            $test = 'yes'
+            $name = 'Dvolada-Pulpe-Go-prueba'
+            go test -count=1 ./...
+            if ($LASTEXITCODE -ne 0) { throw 'Pruebas de compilación fallaron.' }
+          } else { throw 'Modo inesperado.' }
+          foreach ($arch in 'amd64','arm64') {
+            $env:GOOS = 'windows'
+            $env:GOARCH = $arch
+            go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.targetURL=$target -X main.testBuild=$test" -o "dist\$name-$arch.exe" .
+            if ($LASTEXITCODE -ne 0) { throw "No se generó $arch" }
+          }
+          Get-ChildItem dist/*.exe | Get-FileHash -Algorithm SHA256 | ForEach-Object {
+            "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))"
+          } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+      - name: Comprobar arranque del exe con Edge (sin datos reales)
+        if: ${{ inputs.mode == 'prueba-local' }}
+        shell: pwsh
+        working-directory: pulpe-go-windows
+        run: |
+          $probe = Start-Process node -ArgumentList 'test-win-launch.cjs' -PassThru -NoNewWindow
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 15; $i++) {
+              try { $r = Invoke-WebRequest http://127.0.0.1:4177/ready -TimeoutSec 1; if ($r.StatusCode -eq 200) { $ready = $true; break } } catch {}
+              Start-Sleep -Milliseconds 500
+            }
+            if (!$ready) { throw 'No inició la PWA ficticia.' }
+            Start-Process -FilePath 'dist\Dvolada-Pulpe-Go-prueba-amd64.exe'
+            $launched = $false
+            for ($i=0; $i -lt 45; $i++) {
+              $r=Invoke-WebRequest http://127.0.0.1:4177/status -TimeoutSec 2
+              if ($r.Content.Trim() -eq 'edge-opened') { $launched = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$launched) { throw 'No se observó Microsoft Edge en modo app visitando la PWA local.' }
+          } finally { Stop-Process -Id $probe.Id -ErrorAction SilentlyContinue }
+      - name: Guardar resultado para revisión (no publicar)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pulpe-go-windows-${{ inputs.mode }}-sin-firma
+          path: pulpe-go-windows/dist/
+          retention-days: 7
+          if-no-files-found: error

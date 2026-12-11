@@ -1,0 +1,2 @@
+# Set the reviewed and tested HTTPS PWA scope here (one line ending in /).
+# No production hostname has been selected or verified yet.

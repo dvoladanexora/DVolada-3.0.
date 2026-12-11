@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es-HN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Pulpe Go · Estado del respaldo</title><link rel="stylesheet" href="./web.css"><script type="module" src="./cloud-page.mjs"></script></head>
+<body class="cloud-page"><main>
+<a href="./">← Volver a Pulpe Go</a>
+<h1>Estado del respaldo</h1>
+<p id="cloud-state" role="status">En esta compilación de pruebas la conexión está desactivada. No se solicitan credenciales ni se envían datos.</p>
+<form id="cloud-form" hidden>
+<label>Correo<input type="email" autocomplete="username" required name="email"></label>
+<label>Contraseña<input type="password" autocomplete="current-password" required name="password"></label>
+<button type="submit">Consultar respaldo</button>
+</form>
+<button type="button" id="preview" hidden>Previsualizar copia en memoria</button>
+<p hidden id="preview-result" role="status"></p>
+<button type="button" id="logout" hidden>Cerrar sesión</button>
+<p>Cuando se habilite, esta pantalla mostrará fecha y versión del respaldo. La vista previa opcional solo muestra totales, nunca nombres ni identificadores. No restaura ni reemplaza copias de Android.</p>
+</main></body></html>

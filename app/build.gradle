@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'hn.dvolada.app'
+ compileSdk 34
+ defaultConfig { applicationId 'hn.dvolada.app'; minSdk 24; targetSdk 34; versionCode 11; versionName '1.1' }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.11.0'; implementation 'com.google.zxing:core:3.5.3' }

@@ -22,3 +22,5 @@ for(const name of ['doviCurrencyText','doviBusinessAnswer','askDoviGeneral','rec
 for(const name of ['toggleDoviConversation','stopDoviConversation','doviVoiceFinished','receiveDoviNativeSpeech','listenDoviTurn','cleanDoviText'])assert(h.includes(name),name);
 
 assert(h.includes('doviSuppressReply'));
+
+for(const name of ['quickFloatToggle','quickFloatMenu','initializeQuickFloat','quickBounds','renderNetwork'])assert(h.includes(name),name);

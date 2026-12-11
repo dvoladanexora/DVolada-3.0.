@@ -1,8 +1,8 @@
 {
-  "revision": 1801,
-  "label": "1.8.1",
-  "minNative": 19,
-  "notes": "Comprobación del primer acceso admin, mostrar contraseña, mensajes de acceso claros y comprobación de la nueva clave antes de guardarla. No restablece usuarios existentes.",
-  "commit": "ee74e66c8e8d9a26d7361178910c68d4a28bd509",
-  "sha256": "e2214d89efc150981395e4b090dc703d95b8e82f59f1ceae76e89128cd683935"
+  "revision": 1900,
+  "label": "1.9",
+  "minNative": 20,
+  "notes": "Configuración de usuarios, permisos individuales, turnos por empleado, fondo inicial, arqueo, cierre con diferencias y cambio de usuario.",
+  "commit": "17e1689edc6cdc3554b3f3a43c9dca25acb83af9",
+  "sha256": "ff216c15a421439bcb5a14350844385c7342de6280528f26ad28acf0b1b298c1"
 }

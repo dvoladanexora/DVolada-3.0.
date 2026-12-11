@@ -1,8 +1,8 @@
 {
-  "revision": 1800,
-  "label": "1.8",
-  "minNative": 18,
-  "notes": "Administrador inicial con cambio obligatorio de clave, usuarios locales, perfiles de administrador/vendedor/inventario, acceso biométrico voluntario y cambio de usuario.",
-  "commit": "720de1a3398da908327576ff8692e4a0071941c9",
-  "sha256": "bb2527b43f8f606e0ab3a13dfd23237b8b6b8b03f6f50ba9cd6a369c43e8cace"
+  "revision": 1801,
+  "label": "1.8.1",
+  "minNative": 19,
+  "notes": "Comprobación del primer acceso admin, mostrar contraseña, mensajes de acceso claros y comprobación de la nueva clave antes de guardarla. No restablece usuarios existentes.",
+  "commit": "ee74e66c8e8d9a26d7361178910c68d4a28bd509",
+  "sha256": "e2214d89efc150981395e4b090dc703d95b8e82f59f1ceae76e89128cd683935"
 }

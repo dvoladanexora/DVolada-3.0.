@@ -34,3 +34,5 @@ for(const name of ['updateOverlay','maybeUpdatePopup','updatePopupAction','close
 assert(h.includes('rapidScanBeep'));assert(h.includes('if(playSound)rapidBeep()'));
 
 for(const name of ['manualMatches','addManualProduct','manualNoCode','Agregar manual','manualTotal'])assert(h.includes(name),name);
+
+assert(h.includes('dvolada-brand-mark'));

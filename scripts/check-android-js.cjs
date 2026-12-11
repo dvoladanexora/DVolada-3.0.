@@ -2,3 +2,5 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');const h=fs.read
 for(const name of ['panelToggle','sidebarBackdrop','syncSidebar','closeMobileSidebar','dvolada-sidebar-collapsed'])assert(h.includes(name),name);console.log('Controles del panel lateral presentes');
 
 for(const name of ['updatesPage','initializeUpdater','updateEvent','safeUpdate','rollbackSystemUpdate'])assert(h.includes(name),name);console.log('Actualizador presente');
+
+for(const name of ['cloudPage','cloudLogin','cloudUpload','cloudDownload','cloudEvent','cloudMarkDirty'])assert(h.includes(name),name);console.log('Controles de Supabase presentes');

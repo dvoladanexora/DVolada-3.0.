@@ -1,8 +1,8 @@
 {
-  "revision": 2903,
-  "label": "2.9.3",
-  "minNative": 39,
-  "notes": "18 colores de interfaz, seis fluorescentes, selector personalizado, vista previa, modo claro/oscuro y preferencia local sin respaldo adicional.",
-  "commit": "d32f13fd60bb3b0c3bb9ceaac6c9f9a536c4009a",
-  "sha256": "132851cdad83441c3f9b05c446bb4af08004832a9c24fbd5f3441ec8430d8b3d"
+  "revision": 2904,
+  "label": "2.9.4",
+  "minNative": 40,
+  "notes": "Protección de registros reales, quitar demostración con contraseña y copia local, recuperación individual de proveedores y archivo de nube limitado.",
+  "commit": "1f88ce4ec76c84fc0b480e2ca655658ca7ce9832",
+  "sha256": "d29605403e63d30acf1597035363fd91d3ce093b01fece5ec7b65702c9f673d3"
 }

@@ -1,8 +1,8 @@
 {
-  "revision": 2100,
-  "label": "2.1",
-  "minNative": 22,
-  "notes": "Dovi IA Pro: consultas locales ampliadas, pronunciación lempiras y centavos, modo general Gemini mediante Supabase, separado de datos del negocio.",
-  "commit": "8690cb792d36660db5084a92f7c94d156ba98984",
-  "sha256": "a58f690686163ee4e6372439d6c2b7562834127b84119072570329cf4cad994f"
+  "revision": 2101,
+  "label": "2.1.1",
+  "minNative": 23,
+  "notes": "Dovi IA Pro mediante Gemini y Supabase, consultas locales ampliadas y pronunciación de lempiras y centavos incluso al final de una oración.",
+  "commit": "7ffaa78efc11137a620087c123cd402b9fbe6dfd",
+  "sha256": "b7b22726804862afccd5f3c427278259e25fab79c52b06c5ab81b14c63cb8ad1"
 }

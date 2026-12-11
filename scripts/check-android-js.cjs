@@ -28,3 +28,5 @@ for(const name of ['quickFloatToggle','quickFloatMenu','initializeQuickFloat','q
 for(const name of ['subscriptionPage','renderPayPal','paypalAction','receivePayPal'])assert(h.includes(name),name);
 
 for(const name of ['embeddedNativeScan','syncNativeRapid','receiveRapidNativeCode','nativeRapidLifecycle','rapidCameraStart'])assert(h.includes(name),name);
+
+for(const name of ['updateOverlay','maybeUpdatePopup','updatePopupAction','closeUpdatePopup'])assert(h.includes(name),name);

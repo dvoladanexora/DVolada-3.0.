@@ -1,6 +1,6 @@
 {
-  "revision": 2500,
-  "label": "2.5",
+  "revision": 2600,
+  "label": "2.6",
   "minNative": 28,
-  "notes": "Venta rápida con cámara ZXing nativa integrada, apertura automática, lectura continua, linterna y pausa. Conserva carrito, búsqueda y código manual."
+  "notes": "Aviso de actualización sobrepuesto, botones Actualizar ahora y Más tarde, descarga verificada y respaldo previo. No interrumpe ventas, cámara, conversaciones ni formularios."
 }

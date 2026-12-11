@@ -1,8 +1,8 @@
 {
-  "revision": 2900,
-  "label": "2.9",
-  "minNative": 36,
-  "notes": "Pedidos con recepción editable, entregas parciales, faltantes, costos reales, PDF de pedido con ubicación de entrega y envío por apps de Android.",
-  "commit": "9fac7665ad4e69b64dac437a9f8b29b105e56240",
-  "sha256": "e64fa99e3d6d536e098c766d60e8d9877e1d73773703e98f4f8b77342455a0ba"
+  "revision": 2901,
+  "label": "2.9.1",
+  "minNative": 37,
+  "notes": "Respaldo inteligente cada 5 minutos solo con cambios, apertura/cierre y recuperación de internet; sincronización con vendedor activo, sin copias duplicadas y con contador.",
+  "commit": "0bf7a57cd32a2021a95632d7d14180404ffcfb70",
+  "sha256": "1b2a9b63e0c113f08f14433e7c43b04360e85c1263e0b670861162d932b51a6f"
 }

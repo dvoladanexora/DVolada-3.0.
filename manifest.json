@@ -1,8 +1,8 @@
 {
-  "revision": 2603,
-  "label": "2.6.3",
-  "minNative": 32,
-  "notes": "Símbolo naranja original de Dvolada adaptado a Pulpe Go: encabezado, panel lateral, pantalla de acceso e icono Android. Conserva morado y nombre Nexora System.",
-  "commit": "f1dc37a346d39ae84366cc484337a306d8f62e9f",
-  "sha256": "7f3f7d5c3897901d4f82b58f2558fa9653baea34887c8b36aeb3fb6398c48316"
+  "revision": 2700,
+  "label": "2.7",
+  "minNative": 33,
+  "notes": "Caja: seleccionar vendedor, contraseña y efectivo inicial; bloqueo de venta sin turno propio; cierre con contraseña; identificación de usuario en movimientos e historial.",
+  "commit": "f4a7a49b034bf85bd4dda352c930cb5adb457141",
+  "sha256": "171276b534c92dc0b2faab1ef2f153a41ea33d8a73608f37ff9dc6645977101c"
 }

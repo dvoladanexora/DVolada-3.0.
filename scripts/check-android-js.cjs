@@ -26,3 +26,5 @@ assert(h.includes('doviSuppressReply'));
 for(const name of ['quickFloatToggle','quickFloatMenu','initializeQuickFloat','quickBounds','renderNetwork'])assert(h.includes(name),name);
 
 for(const name of ['subscriptionPage','renderPayPal','paypalAction','receivePayPal'])assert(h.includes(name),name);
+
+for(const name of ['embeddedNativeScan','syncNativeRapid','receiveRapidNativeCode','nativeRapidLifecycle','rapidCameraStart'])assert(h.includes(name),name);

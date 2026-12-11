@@ -6,3 +6,5 @@ for(const name of ['updatesPage','initializeUpdater','updateEvent','safeUpdate',
 for(const name of ['cloudPage','cloudLogin','cloudUpload','cloudDownload','cloudEvent','cloudMarkDirty'])assert(h.includes(name),name);console.log('Controles de Supabase presentes');
 
 for(const name of ['requestScanCamera','configureScanFocus','applyScannedProductCode','scanProductImage','productBarcodeFile'])assert(h.includes(name),name);
+
+for(const name of ['startNativeScan','receiveNativeBarcode','hasNativeScan'])assert(h.includes(name),name);

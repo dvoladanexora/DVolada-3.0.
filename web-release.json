@@ -1,6 +1,6 @@
 {
-  "revision": 2903,
-  "label": "2.9.3",
-  "minNative": 39,
-  "notes": "18 colores de interfaz, seis fluorescentes, selector personalizado, vista previa, modo claro/oscuro y preferencia local sin respaldo adicional."
+  "revision": 2904,
+  "label": "2.9.4",
+  "minNative": 40,
+  "notes": "Protección de registros reales, quitar demostración con contraseña y copia local, recuperación individual de proveedores y archivo de nube limitado."
 }

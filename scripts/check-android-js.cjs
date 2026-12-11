@@ -32,3 +32,5 @@ for(const name of ['embeddedNativeScan','syncNativeRapid','receiveRapidNativeCod
 for(const name of ['updateOverlay','maybeUpdatePopup','updatePopupAction','closeUpdatePopup'])assert(h.includes(name),name);
 
 assert(h.includes('rapidScanBeep'));assert(h.includes('if(playSound)rapidBeep()'));
+
+for(const name of ['manualMatches','addManualProduct','manualNoCode','Agregar manual','manualTotal'])assert(h.includes(name),name);

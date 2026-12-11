@@ -46,3 +46,5 @@ for(const n of ['denominationCount','bankReconciliation','salePaymentPicker','vi
 for(const n of ['orderReceiptPlan','orderReceivePanel','saveOrderReceive','previewOrderPdf','exportOrderPdf'])assert(h.includes(n),n);
 
 for(const n of ['cloudCountdownText','cloudState.autoNative','Próximo respaldo'])assert(h.includes(n),n);
+
+for(const n of ['cloudLoginRemember','refreshConnectionOnly','lastSendMode'])assert(h.includes(n),n);

@@ -1,6 +1,6 @@
 {
-  "revision": 2901,
-  "label": "2.9.1",
-  "minNative": 37,
-  "notes": "Respaldo inteligente cada 5 minutos solo con cambios, apertura/cierre y recuperación de internet; sincronización con vendedor activo, sin copias duplicadas y con contador."
+  "revision": 2902,
+  "label": "2.9.2",
+  "minNative": 38,
+  "notes": "Modo local sin internet, sesión de nube cifrada opcional, respaldo por cambios con revisión y compresión de nuevas fotos."
 }

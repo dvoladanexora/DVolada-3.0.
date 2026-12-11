@@ -1,0 +1,20 @@
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const html=readFileSync('app/src/main/assets/index.html','utf8');
+const js=html.slice(html.indexOf("const KEY='dvolada-v1'"),html.indexOf('let saleMode='));
+const context=(native, generation='5')=>{
+  let offlineReads=0;
+  const env=vm.createContext({window:{DvoladaAndroid:native,addEventListener(){}},DvoladaAndroid:native,URLSearchParams,location:{search:'?load='+generation},localStorage:{getItem(){offlineReads++;return '{"suppliers":[{"id":"browser"}]}'}}});
+  vm.runInContext(js,env);
+  return {providers:JSON.parse(vm.runInContext('JSON.stringify(db.suppliers)',env)),offlineReads};
+};
+assert.deepEqual(context({readDatabase:id=>{assert.equal(id,'5');return '{"suppliers":[{"id":"scope-a"}]}';}}).providers,[{id:'scope-a'}]);
+assert.equal(context({readDatabase:()=>''}).offlineReads,0);
+assert.equal(context({readDatabase:()=>'INVALID_LOCAL_DATA'},'4').offlineReads,0);
+assert.deepEqual(context(undefined).providers,[{id:'browser'}]);
+assert.match(html,/DvoladaAndroid\.writeDatabase\(raw,BUSINESS_GENERATION\)/);
+assert.match(html,/DvoladaAndroid\.cloudLoginRemember\(email,pass,!!signup,remember,BUSINESS_GENERATION\)/);
+assert.match(html,/DvoladaAndroid\.cloudLogout\(BUSINESS_GENERATION\)/);
+assert.match(html,/DvoladaAndroid\.setAppearance\(raw,BUSINESS_GENERATION\)/);
+console.log('La interfaz nativa no usa la base del navegador y pasa su generación al guardar o cambiar de cuenta');

@@ -20,3 +20,5 @@ for(const name of ['receiptLogo','THERMAL_PRINT_STYLE','receipt-total','voidReas
 for(const name of ['doviCurrencyText','doviBusinessAnswer','askDoviGeneral','receiveDoviAI'])assert(h.includes(name),name);
 
 for(const name of ['toggleDoviConversation','stopDoviConversation','doviVoiceFinished','receiveDoviNativeSpeech','listenDoviTurn','cleanDoviText'])assert(h.includes(name),name);
+
+assert(h.includes('doviSuppressReply'));

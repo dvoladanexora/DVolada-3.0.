@@ -1,6 +1,6 @@
 {
-  "revision": 2200,
-  "label": "2.2",
-  "minNative": 24,
-  "notes": "Dovi conversación por voz manos libres por turnos, micrófono integrado, respuesta hablada y escucha automática al terminar, botón finalizar, limpieza de texto y protección al salir."
+  "revision": 2201,
+  "label": "2.2.1",
+  "minNative": 25,
+  "notes": "Conversación de Dovi con escucha y respuesta hablada por turnos, permiso de micrófono, finalización inmediata y protección contra respuestas de voz después de cancelar."
 }

@@ -1,8 +1,8 @@
 {
-  "revision": 2201,
-  "label": "2.2.1",
+  "revision": 2300,
+  "label": "2.3",
   "minNative": 25,
-  "notes": "Conversación de Dovi con escucha y respuesta hablada por turnos, permiso de micrófono, finalización inmediata y protección contra respuestas de voz después de cancelar.",
-  "commit": "4500c7887c7e1facad3eee1b9dcbe884bbe7ee45",
-  "sha256": "c79b7bda58d60ddaf68125c913f939f40d85c461f4b23f48da8787cafabfaf85"
+  "notes": "Barra superior compacta con base de datos e internet, menú flotante arrastrable, accesos Dovi, usuario, notificaciones y configuración, posición guardada. Compatible con motor Android 25.",
+  "commit": "1ebec084c1254327f68a1a85907252167aa027e1",
+  "sha256": "c3b2a15844529ac8d1784d4371e99f923e03f22422eea56018ec4c7c2904d8e3"
 }

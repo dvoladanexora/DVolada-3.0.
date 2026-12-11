@@ -3,6 +3,6 @@
   "label": "1.6",
   "minNative": 16,
   "notes": "Escáner nativo Android con enfoque continuo, linterna y lectura directa de UPC/EAN, QR y otros formatos; lector alternativo con búsqueda intensiva y franjas de imagen.",
-  "commit": "991554c2af4b0457d0070c46e2bfd7674a5b2574",
+  "commit": "79dbbe73bf7dbe96408d7179829b4a4bc494f1c7",
   "sha256": "a3a845faadf1d1665376e2aac9d46b8b9a2046afdca17c3b96d964c2caf07d4a"
 }

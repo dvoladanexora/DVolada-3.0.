@@ -1,6 +1,6 @@
 {
-  "revision": 2701,
-  "label": "2.7.1",
+  "revision": 2800,
+  "label": "2.8",
   "minNative": 34,
-  "notes": "Apertura y cierre de caja autenticados, bloqueo de venta sin turno propio, identidad del vendedor en movimientos, comprobaciones de seguridad y recuperación ante cancelación."
+  "notes": "Arqueo por billetes y monedas hondureñas, formas de pago visibles en venta rápida y clásica, comprobación de tarjeta y transferencia, detalle de cierres."
 }

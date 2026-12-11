@@ -82,8 +82,8 @@ public class MainActivity extends Activity {
  private String decodePhoto(Uri uri){Bitmap b=null,small=null;try{BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;try(InputStream input=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(input,null,o);}if(o.outWidth<=0||o.outHeight<=0)return "";int sample=1;while(Math.max(o.outWidth,o.outHeight)/sample>720)sample*=2;o.inJustDecodeBounds=false;o.inSampleSize=sample;try(InputStream input=getContentResolver().openInputStream(uri)){b=BitmapFactory.decodeStream(input,null,o);}if(b==null)return "";float scale=Math.min(1f,360f/Math.max(b.getWidth(),b.getHeight()));small=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(b.getWidth()*scale)),Math.max(1,Math.round(b.getHeight()*scale)),true);ByteArrayOutputStream output=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,72,output);return "data:image/jpeg;base64,"+Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP);}catch(Exception e){return "";}finally{if(small!=null&&small!=b)small.recycle();if(b!=null)b.recycle();}}
  private AtomicFile dataFile(){return new AtomicFile(new File(getFilesDir(),"dvolada-data.json"));}
 
- private static final int NATIVE_VERSION=34, BASE_REVISION=2701;
- private static final String BASE_LABEL="2.7.1", SOURCE="https://raw.githubusercontent.com/dvoladanexora/DVolada-3.0./";
+ private static final int NATIVE_VERSION=34, BASE_REVISION=2800;
+ private static final String BASE_LABEL="2.8", SOURCE="https://raw.githubusercontent.com/dvoladanexora/DVolada-3.0./";
  private static final String MANIFEST_URL=SOURCE+"pulpe-go-updates/manifest.json";
  private static final int MAX_UI_BYTES=4000000;
  private SharedPreferences updates(){return getSharedPreferences("pulpe-go-updater",MODE_PRIVATE);}

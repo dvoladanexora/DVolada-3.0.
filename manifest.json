@@ -1,8 +1,8 @@
 {
-  "revision": 2601,
-  "label": "2.6.1",
+  "revision": 2602,
+  "label": "2.6.2",
   "minNative": 30,
-  "notes": "Pitido nativo corto y vibración al agregar un producto por código en Venta rápida. No suena si el producto no se agrega o se suprime una lectura repetida.",
-  "commit": "972f23ad1d94e7037286e29880c61b133411821f",
-  "sha256": "c6772d3115cabda852eea9271b20ba05b3934254d6f46408272be8f8050ec45c"
+  "notes": "Venta rápida: botón Agregar manual, búsqueda por nombre, categoría o código, filtro Sin código, fotos, precio, existencias y total del carrito. Conserva pitido y cámara nativa.",
+  "commit": "38eadba3619e98e8ecd493f139155dfcc5fac6fc",
+  "sha256": "9e14838cdb7f91480b4f55538d0fe8880d1a1b45504a1e9b6e19d6f9156f6e82"
 }

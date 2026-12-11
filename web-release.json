@@ -1,6 +1,6 @@
 {
-  "revision": 2000,
-  "label": "2.0",
-  "minNative": 21,
-  "notes": "Comprobante renovado con logo de empresa, formato térmico 58/80 mm y versión monocromática de impresión. Anulación exclusiva de administrador con motivo y registro, bloqueo nativo de anulación por vendedores."
+  "revision": 2100,
+  "label": "2.1",
+  "minNative": 22,
+  "notes": "Dovi IA Pro: consultas locales ampliadas, pronunciación lempiras y centavos, modo general Gemini mediante Supabase, separado de datos del negocio."
 }

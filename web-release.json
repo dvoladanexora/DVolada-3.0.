@@ -1,6 +1,6 @@
 {
-  "revision": 1700,
-  "label": "1.7",
-  "minNative": 17,
-  "notes": "Bloqueo de acceso nativo mediante huella o rostro compatible y PIN, patrón o contraseña de Android; control desde Configuración y bloqueo al volver después de un minuto fuera de la app."
+  "revision": 1800,
+  "label": "1.8",
+  "minNative": 18,
+  "notes": "Administrador inicial con cambio obligatorio de clave, usuarios locales, perfiles de administrador/vendedor/inventario, acceso biométrico voluntario y cambio de usuario."
 }

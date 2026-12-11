@@ -10,3 +10,5 @@ for(const name of ['requestScanCamera','configureScanFocus','applyScannedProduct
 for(const name of ['startNativeScan','receiveNativeBarcode','hasNativeScan'])assert(h.includes(name),name);
 
 assert(h.includes('DvoladaAndroid.securitySettings()'));console.log('Acceso biométrico integrado en configuración');
+
+for(const name of ['readLocalAccount','moduleAllowed','switchLocalAccount','adminOnly'])assert(h.includes(name),name);

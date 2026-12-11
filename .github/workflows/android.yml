@@ -25,9 +25,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Validar JavaScript de la aplicación
+        run: node scripts/check-android-js.cjs
       - run: gradle :app:assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Dvolada-Pulpe-Go-v1.1.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Dvolada-Pulpe-Go-v1.2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Dvolada-Pulpe-Go-v1.1-APK
-          path: Dvolada-Pulpe-Go-v1.1.apk
+          name: Dvolada-Pulpe-Go-v1.2-APK
+          path: Dvolada-Pulpe-Go-v1.2.apk

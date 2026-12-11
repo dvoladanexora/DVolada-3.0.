@@ -18,3 +18,5 @@ for(const name of ['usersPage','shiftRequired','belongsToShift','shiftBanner','c
 for(const name of ['receiptLogo','THERMAL_PRINT_STYLE','receipt-total','voidReason'])assert(h.includes(name),name);
 
 for(const name of ['doviCurrencyText','doviBusinessAnswer','askDoviGeneral','receiveDoviAI'])assert(h.includes(name),name);
+
+for(const name of ['toggleDoviConversation','stopDoviConversation','doviVoiceFinished','receiveDoviNativeSpeech','listenDoviTurn','cleanDoviText'])assert(h.includes(name),name);

@@ -1,6 +1,6 @@
 {
-  "revision": 2101,
-  "label": "2.1.1",
-  "minNative": 23,
-  "notes": "Dovi IA Pro mediante Gemini y Supabase, consultas locales ampliadas y pronunciación de lempiras y centavos incluso al final de una oración."
+  "revision": 2200,
+  "label": "2.2",
+  "minNative": 24,
+  "notes": "Dovi conversación por voz manos libres por turnos, micrófono integrado, respuesta hablada y escucha automática al terminar, botón finalizar, limpieza de texto y protección al salir."
 }

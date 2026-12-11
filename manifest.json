@@ -1,8 +1,8 @@
 {
-  "revision": 2101,
-  "label": "2.1.1",
-  "minNative": 23,
-  "notes": "Dovi IA Pro mediante Gemini y Supabase, consultas locales ampliadas y pronunciación de lempiras y centavos incluso al final de una oración.",
-  "commit": "7ffaa78efc11137a620087c123cd402b9fbe6dfd",
-  "sha256": "b7b22726804862afccd5f3c427278259e25fab79c52b06c5ab81b14c63cb8ad1"
+  "revision": 2200,
+  "label": "2.2",
+  "minNative": 24,
+  "notes": "Dovi conversación por voz manos libres por turnos, micrófono integrado, respuesta hablada y escucha automática al terminar, botón finalizar, limpieza de texto y protección al salir.",
+  "commit": "8d0aed3553277608863f749f6fa20936abaa0ae3",
+  "sha256": "864e85f1c1c1528075c8bf36d65c28a90d571594e954c950d8620d3eaa7f3c7f"
 }

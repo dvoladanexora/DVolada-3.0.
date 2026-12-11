@@ -1,8 +1,8 @@
 {
-  "revision": 1500,
-  "label": "1.5",
+  "revision": 1501,
+  "label": "1.5.1",
   "minNative": 15,
-  "notes": "Conexión a Supabase, cuenta privada, respaldos de datos y fotos, recuperación de copia y control de conflictos.",
-  "commit": "1325e5ea8cf1c959007039dbce58a435e8bd9d39",
-  "sha256": "4232d1bf862d02cf7ac050c37e4c7c722189873831106fccee2c599c552d61e0"
+  "notes": "Lector mejorado: mayor resolución, enfoque continuo cuando la cámara lo admite, reenfoque al tocar, linterna, lectura desde fotos, registro directo y aviso de códigos duplicados.",
+  "commit": "ad6617ac47f72e7adffbc6c2bb975917a29830a0",
+  "sha256": "9af6fb8471d923f81ea28150b7853b1cfdf664b733ea4bbb2624a0c9077497c3"
 }

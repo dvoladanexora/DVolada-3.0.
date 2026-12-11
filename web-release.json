@@ -1,6 +1,6 @@
 {
-  "revision": 2900,
-  "label": "2.9",
-  "minNative": 36,
-  "notes": "Pedidos con recepción editable, entregas parciales, faltantes, costos reales, PDF de pedido con ubicación de entrega y envío por apps de Android."
+  "revision": 2901,
+  "label": "2.9.1",
+  "minNative": 37,
+  "notes": "Respaldo inteligente cada 5 minutos solo con cambios, apertura/cierre y recuperación de internet; sincronización con vendedor activo, sin copias duplicadas y con contador."
 }

@@ -44,3 +44,5 @@ assert(h.includes('cashAuthPending'));assert(h.includes('cashOwn(cashCurrent())'
 for(const n of ['denominationCount','bankReconciliation','salePaymentPicker','viewCashArqueo'])assert(h.includes(n),n);
 
 for(const n of ['orderReceiptPlan','orderReceivePanel','saveOrderReceive','previewOrderPdf','exportOrderPdf'])assert(h.includes(n),n);
+
+for(const n of ['cloudCountdownText','cloudState.autoNative','Próximo respaldo'])assert(h.includes(n),n);

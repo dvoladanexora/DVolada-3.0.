@@ -1,0 +1,8 @@
+{
+  "revision": 1400,
+  "label": "1.4",
+  "minNative": 14,
+  "notes": "Actualizador integrado, descarga verificada, respaldo previo y recuperación de interfaz anterior.",
+  "commit": "7cc85c38edbbc56053e95b3f426c1a96a2748530",
+  "sha256": "70b0c14ecc3d5dbed9dc308922741aea5e64beb2d539367c16557799479d2b00"
+}

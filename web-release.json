@@ -1,6 +1,6 @@
 {
-  "revision": 1801,
-  "label": "1.8.1",
-  "minNative": 19,
-  "notes": "Comprobación del primer acceso admin, mostrar contraseña, mensajes de acceso claros y comprobación de la nueva clave antes de guardarla. No restablece usuarios existentes."
+  "revision": 1900,
+  "label": "1.9",
+  "minNative": 20,
+  "notes": "Configuración de usuarios, permisos individuales, turnos por empleado, fondo inicial, arqueo, cierre con diferencias y cambio de usuario."
 }

@@ -28,9 +28,53 @@ jobs:
           cache-read-only: false
       - name: Validar JavaScript de la aplicación
         run: node scripts/check-android-js.cjs
-      - run: gradle :app:assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Dvolada-Pulpe-Go-v1.3.apk
+      - name: Compilar APK
+        run: |
+          for attempt in 1 2 3; do
+            if gradle :app:assembleDebug; then exit 0; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 20
+          done
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Dvolada-Pulpe-Go-v1.4.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Dvolada-Pulpe-Go-v1.3-APK
-          path: Dvolada-Pulpe-Go-v1.3.apk
+          name: Dvolada-Pulpe-Go-v1.4-APK
+          path: Dvolada-Pulpe-Go-v1.4.apk
+
+  publish-web:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: pulpe-go-update-feed
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Generar manifiesto de actualización desde el commit probado
+        run: python3 scripts/make-update-manifest.py "$RUNNER_TEMP/manifest.json"
+      - name: Publicar canal oficial (no modifica main)
+        shell: bash
+        run: |
+          git config user.name "Nexora System CI"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin pulpe-go-updates >/dev/null; then
+            git fetch origin refs/heads/pulpe-go-updates
+            git switch --detach FETCH_HEAD
+            python3 - "$RUNNER_TEMP/manifest.json" <<'PY'
+          import json,sys,pathlib
+          old=json.loads(pathlib.Path('manifest.json').read_text())
+          new=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          if new['revision'] < old['revision'] or (new['revision']==old['revision'] and new['sha256']!=old['sha256']):
+              raise SystemExit("Incrementa revision en web-release.json antes de publicar")
+          PY
+          else
+            git switch --orphan pulpe-go-updates
+          fi
+          cp "$RUNNER_TEMP/manifest.json" manifest.json
+          git add manifest.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Publicar interfaz Pulpe Go verificada"
+          git push origin HEAD:refs/heads/pulpe-go-updates

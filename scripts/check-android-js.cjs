@@ -1,2 +1,4 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');const h=fs.readFileSync('app/src/main/assets/index.html','utf8');const blocks=[...h.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];assert(blocks.length>=2);for(const b of blocks)new vm.Script(b[1]);for(const name of ['startProductCamera','captureProductPhoto','pickProductPhoto','receiveDoviSpeech','speakDovi','writeDatabase'])assert(h.includes(name),name);console.log('JavaScript válido; controles de cámara, fotos, Dovi y guardado presentes');
 for(const name of ['panelToggle','sidebarBackdrop','syncSidebar','closeMobileSidebar','dvolada-sidebar-collapsed'])assert(h.includes(name),name);console.log('Controles del panel lateral presentes');
+
+for(const name of ['updatesPage','initializeUpdater','updateEvent','safeUpdate','rollbackSystemUpdate'])assert(h.includes(name),name);console.log('Actualizador presente');

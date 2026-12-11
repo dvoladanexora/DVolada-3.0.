@@ -1,6 +1,6 @@
 {
-  "revision": 2300,
-  "label": "2.3",
-  "minNative": 25,
-  "notes": "Barra superior compacta con base de datos e internet, menú flotante arrastrable, accesos Dovi, usuario, notificaciones y configuración, posición guardada. Compatible con motor Android 25."
+  "revision": 2400,
+  "label": "2.4",
+  "minNative": 27,
+  "notes": "Módulo Suscripción y pagos de PayPal, primer mes gratis y US$11.15 mensuales, verificación por servidor Supabase, pruebas sin bloquear ventas ni datos existentes."
 }

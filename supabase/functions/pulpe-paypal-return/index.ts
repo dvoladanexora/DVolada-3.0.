@@ -1,0 +1,1 @@
+Deno.serve((req:Request)=>new Response("Regresa a Dvolada Pulpe Go y pulsa Verificar suscripción. Esta página no confirma ningún pago.",{headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}}));

@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  private static final String HOST="appassets.androidplatform.net", HOME="https://"+HOST+"/assets/index.html";
  private WebView web,printView; private PermissionRequest camera; private ValueCallback<Uri[]> chooser; private String pendingText; private TextToSpeech tts; private boolean ttsReady=false, listening=false; private String photoToken; private String barcodeToken; private final Object databaseLock=new Object(); private volatile boolean cloudWorking=false; private volatile String cloudEmail="",cloudUser="",cloudAccess="",cloudRefresh="",cloudStatus="disconnected",cloudMessage="Inicia sesión para conectar tu negocio."; private volatile long cloudExpires=0; private volatile JSONObject cloudStaged; private volatile String cloudStagedHash=""; private volatile long cloudStagedRevision=0; private volatile String cloudStagedTime=""; private final Object updateLock=new Object(); private volatile Release candidate; private boolean updateBusy=false; private int uiLoadGeneration=0; private boolean uiReady=false; private final Handler uiHandler=new Handler(Looper.getMainLooper());
  @Override public void onCreate(Bundle state){
- super.onCreate(state);getWindow().setStatusBarColor(0xff421683);getWindow().setNavigationBarColor(0xff421683);
+ super.onCreate(state);resetOlderWebInterface();getWindow().setStatusBarColor(0xff421683);getWindow().setNavigationBarColor(0xff421683);
  WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
  web=new WebView(this);setContentView(web);
  WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setMediaPlaybackRequiresUserGesture(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
  if(revision<BASE_REVISION||revision>100000000||minNative<14||minNative>1000000||!label.matches("[0-9]+\\.[0-9]+(\\.[0-9]+)?")||!commit.matches("[0-9a-f]{40}")||!sha.matches("[0-9a-f]{64}")||notes.length()>4000)throw new IOException("Manifiesto inválido");}
  JSONObject publicInfo()throws Exception{return new JSONObject().put("revision",revision).put("minNative",minNative).put("label",label).put("notes",notes);}
  }
+ private void resetOlderWebInterface(){synchronized(updateLock){SharedPreferences p=updates();if(p.contains("activeRevision")&&p.getInt("activeRevision",BASE_REVISION)<BASE_REVISION){p.edit().remove("activeSha").remove("activeRevision").remove("activeLabel").remove("previousSha").remove("previousRevision").remove("previousLabel").remove("suppressedRevision").commit();}}}
  private int activeRevision(){return Math.max(BASE_REVISION,updates().getInt("activeRevision",BASE_REVISION));}
  private String activeLabel(){return updates().getString("activeLabel",BASE_LABEL);}
  private File uiFile(String digest){if(digest==null||!digest.matches("[0-9a-f]{64}"))throw new IllegalArgumentException("digest");return new File(getFilesDir(),"pulpe-ui-"+digest+".html");}

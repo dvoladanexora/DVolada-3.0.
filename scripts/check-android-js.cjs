@@ -14,3 +14,5 @@ assert(h.includes('DvoladaAndroid.securitySettings()'));console.log('Acceso biom
 for(const name of ['readLocalAccount','moduleAllowed','switchLocalAccount','adminOnly'])assert(h.includes(name),name);
 
 for(const name of ['usersPage','shiftRequired','belongsToShift','shiftBanner','closedBy'])assert(h.includes(name),name);
+
+for(const name of ['receiptLogo','THERMAL_PRINT_STYLE','receipt-total','voidReason'])assert(h.includes(name),name);

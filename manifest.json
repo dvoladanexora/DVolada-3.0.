@@ -1,8 +1,8 @@
 {
-  "revision": 2902,
-  "label": "2.9.2",
-  "minNative": 38,
-  "notes": "Modo local sin internet, sesión de nube cifrada opcional, respaldo por cambios con revisión y compresión de nuevas fotos.",
-  "commit": "7f76ecfb245874a559cbba5486a1ca7e132bea16",
-  "sha256": "22f0494b71f9f02061c4279c42b0694d358c6e894b5c03733854ef5143b12eb7"
+  "revision": 2903,
+  "label": "2.9.3",
+  "minNative": 39,
+  "notes": "18 colores de interfaz, seis fluorescentes, selector personalizado, vista previa, modo claro/oscuro y preferencia local sin respaldo adicional.",
+  "commit": "d32f13fd60bb3b0c3bb9ceaac6c9f9a536c4009a",
+  "sha256": "132851cdad83441c3f9b05c446bb4af08004832a9c24fbd5f3441ec8430d8b3d"
 }

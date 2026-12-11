@@ -8,3 +8,5 @@ for(const name of ['cloudPage','cloudLogin','cloudUpload','cloudDownload','cloud
 for(const name of ['requestScanCamera','configureScanFocus','applyScannedProductCode','scanProductImage','productBarcodeFile'])assert(h.includes(name),name);
 
 for(const name of ['startNativeScan','receiveNativeBarcode','hasNativeScan'])assert(h.includes(name),name);
+
+assert(h.includes('DvoladaAndroid.securitySettings()'));console.log('Acceso biométrico integrado en configuración');

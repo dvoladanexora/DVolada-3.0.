@@ -1,6 +1,6 @@
 {
-  "revision": 1600,
-  "label": "1.6",
-  "minNative": 16,
-  "notes": "Escáner nativo Android con enfoque continuo, linterna y lectura directa de UPC/EAN, QR y otros formatos; lector alternativo con búsqueda intensiva y franjas de imagen."
+  "revision": 1700,
+  "label": "1.7",
+  "minNative": 17,
+  "notes": "Bloqueo de acceso nativo mediante huella o rostro compatible y PIN, patrón o contraseña de Android; control desde Configuración y bloqueo al volver después de un minuto fuera de la app."
 }

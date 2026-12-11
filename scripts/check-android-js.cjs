@@ -38,3 +38,5 @@ for(const name of ['manualMatches','addManualProduct','manualNoCode','Agregar ma
 assert(h.includes('dvolada-brand-mark'));
 
 for(const n of ['cashLockedPage','chooseCashEmployee','confirmCashClose','receiveCashAuth','closePasswordVerified','Vendedor'])assert(h.includes(n),n);
+
+assert(h.includes('cashAuthPending'));assert(h.includes('cashOwn(cashCurrent())'));

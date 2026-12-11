@@ -1,6 +1,6 @@
 {
-  "revision": 2700,
-  "label": "2.7",
-  "minNative": 33,
-  "notes": "Caja: seleccionar vendedor, contraseña y efectivo inicial; bloqueo de venta sin turno propio; cierre con contraseña; identificación de usuario en movimientos e historial."
+  "revision": 2701,
+  "label": "2.7.1",
+  "minNative": 34,
+  "notes": "Apertura y cierre de caja autenticados, bloqueo de venta sin turno propio, identidad del vendedor en movimientos, comprobaciones de seguridad y recuperación ante cancelación."
 }

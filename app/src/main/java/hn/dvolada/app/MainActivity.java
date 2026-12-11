@@ -82,8 +82,8 @@ public class MainActivity extends Activity {
  private String decodePhoto(Uri uri){Bitmap b=null,small=null;try{BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;try(InputStream input=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(input,null,o);}if(o.outWidth<=0||o.outHeight<=0)return "";int sample=1;while(Math.max(o.outWidth,o.outHeight)/sample>720)sample*=2;o.inJustDecodeBounds=false;o.inSampleSize=sample;try(InputStream input=getContentResolver().openInputStream(uri)){b=BitmapFactory.decodeStream(input,null,o);}if(b==null)return "";float scale=Math.min(1f,360f/Math.max(b.getWidth(),b.getHeight()));small=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(b.getWidth()*scale)),Math.max(1,Math.round(b.getHeight()*scale)),true);ByteArrayOutputStream output=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,72,output);return "data:image/jpeg;base64,"+Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP);}catch(Exception e){return "";}finally{if(small!=null&&small!=b)small.recycle();if(b!=null)b.recycle();}}
  private AtomicFile dataFile(){return new AtomicFile(new File(getFilesDir(),"dvolada-data.json"));}
 
- private static final int NATIVE_VERSION=33, BASE_REVISION=2700;
- private static final String BASE_LABEL="2.7", SOURCE="https://raw.githubusercontent.com/dvoladanexora/DVolada-3.0./";
+ private static final int NATIVE_VERSION=34, BASE_REVISION=2701;
+ private static final String BASE_LABEL="2.7.1", SOURCE="https://raw.githubusercontent.com/dvoladanexora/DVolada-3.0./";
  private static final String MANIFEST_URL=SOURCE+"pulpe-go-updates/manifest.json";
  private static final int MAX_UI_BYTES=4000000;
  private SharedPreferences updates(){return getSharedPreferences("pulpe-go-updater",MODE_PRIVATE);}
@@ -226,12 +226,13 @@ public class MainActivity extends Activity {
  v.decodeContinuous(new com.journeyapps.barcodescanner.BarcodeCallback(){public void possibleResultPoints(java.util.List<com.google.zxing.ResultPoint> points){}public void barcodeResult(com.journeyapps.barcodescanner.BarcodeResult result){if(!token.equals(rapidCameraToken)||!mayScanRapid()||!doviForeground||rapidNativeView==null||rapidNativeView.getVisibility()!=View.VISIBLE)return;String code=result.getText();if(code==null||code.trim().isEmpty()||code.length()>80)return;long now=SystemClock.elapsedRealtime();boolean same=code.equals(rapidLastCode),held=same&&now-rapidLastSeen<1100;rapidLastSeen=now;if(held||now-rapidLastAccepted<450)return;rapidLastCode=code;rapidLastAccepted=now;if(web!=null)web.evaluateJavascript("if(typeof receiveRapidNativeCode==='function')receiveRapidNativeCode("+JSONObject.quote(token)+","+JSONObject.quote(code)+")",null);}});
  v.resume();
  }catch(Exception e){stopRapidNative();emitRapidState(token,"error","No se pudo iniciar el escáner nativo.");}}
- private void startRapidNative(String token,int x,int y,int w,int h,int viewport){if(!mayScanRapid()||!doviForeground){emitRapidState(token,"error","Abre Venta rápida para activar la cámara.");return;}if(rapidPermissionPending){emitRapidState(token,"error","Completa el permiso de cámara y vuelve a activar.");return;}stopRapidNative();rapidCameraToken=token;setRapidGeometry(token,x,y,w,h,viewport);if(rapidGeometry==null){stopRapidNative();emitRapidState(token,"error","No se pudo ubicar la cámara.");return;}openRapidNative(token);}
+ private boolean ownsPersistedCash(){synchronized(databaseLock){try{JSONObject c=activeCash(readCashData());return c!=null&&currentUser.equals(c.optString("user"));}catch(Exception e){return false;}}}
+ private void startRapidNative(String token,int x,int y,int w,int h,int viewport){if(!ownsPersistedCash()||!mayScanRapid()||!doviForeground){emitRapidState(token,"error","Abre Venta rápida para activar la cámara.");return;}if(rapidPermissionPending){emitRapidState(token,"error","Completa el permiso de cámara y vuelve a activar.");return;}stopRapidNative();rapidCameraToken=token;setRapidGeometry(token,x,y,w,h,viewport);if(rapidGeometry==null){stopRapidNative();emitRapidState(token,"error","No se pudo ubicar la cámara.");return;}openRapidNative(token);}
  private void openUpdateDownloadPage(){runOnUiThread(()->{if(!isAdmin()||candidate==null||candidate.revision<=activeRevision()||candidate.minNative<=NATIVE_VERSION)return;try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/dvoladanexora/DVolada-3.0./actions")));}catch(Exception e){toast("Abre el repositorio oficial de Dvolada en tu navegador.");}});}
  private android.media.ToneGenerator rapidTone;
  private void playRapidBeep(){runOnUiThread(()->{if(!mayScanRapid()||!doviForeground)return;try{if(rapidTone==null)rapidTone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,80);rapidTone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP,100);}catch(Exception ignored){}});}
  
- private boolean cashDialogBusy=false;
+ private volatile boolean cashDialogBusy=false;
  private String cashCloseGrant="",cashCloseUser="";
  private long cashCloseDeadline=0;
  private JSONObject activeCash(JSONObject data)throws Exception{JSONArray a=data.getJSONArray("cash");JSONObject found=null;for(int i=0;i<a.length();i++){JSONObject c=a.getJSONObject(i);if(c.optString("closed","").isEmpty()){if(found!=null)throw new IOException("Hay más de una caja abierta");found=c;}}return found;}
@@ -239,12 +240,14 @@ public class MainActivity extends Activity {
  private boolean cashAccount(JSONObject u){return u!=null&&u.optBoolean("enabled")&&("admin".equals(u.optString("role"))||permissionHas(userPermissions(u),"caja"));}
  private String cashTimestamp(){java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US);fmt.setTimeZone(TimeZone.getTimeZone("UTC"));return fmt.format(new Date());}
  private void cashDialogResult(String token,boolean ok,String message){if(web!=null)web.evaluateJavascript("if(typeof receiveCashAuth==='function')receiveCashAuth("+JSONObject.quote(token)+","+ok+","+JSONObject.quote(message)+")",null);}
+ private void finishCashOpening(String message){if(web!=null)web.evaluateJavascript("if(typeof cashDialogFinished==='function')cashDialogFinished()",null);toast(message);}
  private void openCashForEmployee(){runOnUiThread(()->{
- if(appLocked||currentUser.isEmpty()||cashDialogBusy||cloudWorking||updateBusy)return;
+ if(appLocked||currentUser.isEmpty()||cashDialogBusy||cloudWorking||updateBusy){finishCashOpening("Finaliza las operaciones pendientes.");return;}
  try{
- synchronized(databaseLock){if(activeCash(readCashData())!=null){toast("Ya existe una caja abierta. Ciérrala primero.");return;}}
+ if(!cashAccount(users().optJSONObject(currentUser))){finishCashOpening("No tienes permiso para caja.");return;}
+ synchronized(databaseLock){if(activeCash(readCashData())!=null){finishCashOpening("Ya existe una caja abierta. Ciérrala primero.");return;}}
  JSONObject all=users();ArrayList<String> names=new ArrayList<>();Iterator<String> it=all.keys();while(it.hasNext()){String n=it.next();if(cashAccount(all.optJSONObject(n)))names.add(n);}Collections.sort(names);
- if(names.isEmpty()){toast("No hay usuarios activos con permiso de caja.");return;}
+ if(names.isEmpty()){finishCashOpening("No hay usuarios activos con permiso de caja.");return;}
  stopRapidNative();cashDialogBusy=true;
  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(22),dp(12),dp(22),dp(8));
  panel.addView(lockText("¿Quién abrirá la caja?",18,0xff421683,true));
@@ -266,11 +269,11 @@ public class MainActivity extends Activity {
  try{
  if(cloudWorking||updateBusy)throw new IOException("Hay una operación pendiente. Intenta nuevamente.");
  synchronized(databaseLock){JSONObject data=readCashData();if(activeCash(data)!=null)throw new IOException("Ya existe una caja abierta.");JSONObject fresh=users().optJSONObject(name);if(!cashAccount(fresh)||fresh.optBoolean("temporary")||!fresh.optString("hash").equals(verifiedAccount.optString("hash")))throw new IOException("La cuenta cambió.");String date=cashTimestamp();JSONObject shift=new JSONObject().put("id",UUID.randomUUID().toString()).put("date",date).put("start",initial).put("user",name).put("openedBy",name).put("passwordVerified",true);data.getJSONArray("cash").put(shift);data.getJSONArray("audit").put(new JSONObject().put("date",date).put("action","Apertura de caja").put("user",name).put("shiftId",shift.getString("id")));atomicWrite(dataFile().getBaseFile(),data.toString().getBytes(StandardCharsets.UTF_8));}
- if(!currentUser.equals(name))clearCloudSession();currentUser=name;currentRole=verifiedAccount.optString("role","none");lastUnlockedUser=name;forceSwitch=false;userPrefs().edit().putString("lastUser",name).apply();cashCloseGrant="";d.dismiss();toast("Caja abierta · "+name);loadUi();
+ if(!currentUser.equals(name))clearCloudSession();else if(cloudLinked()){cloudStatus="pending";cloudMessage="Apertura guardada localmente; pendiente de sincronizar.";}currentUser=name;currentRole=verifiedAccount.optString("role","none");lastUnlockedUser=name;forceSwitch=false;userPrefs().edit().putString("lastUser",name).apply();cashCloseGrant="";d.dismiss();toast("Caja abierta · "+name);loadUi();
  }catch(Exception e){message.setText("No se pudo abrir la caja. Revisa si hay un turno o datos pendientes.");d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);d.setCancelable(true);}
  });}).start();
  }));d.show();
- }catch(Exception e){cashDialogBusy=false;toast("No se pudo leer la caja. Conserva tus datos y revisa el respaldo.");}
+ }catch(Exception e){cashDialogBusy=false;finishCashOpening("No se pudo leer la caja. Conserva tus datos y revisa el respaldo.");}
  });}
  private void authenticateCashClose(String token,String shiftId){runOnUiThread(()->{
  if(appLocked||cashDialogBusy||currentUser.isEmpty()||token==null||token.length()>100||shiftId==null||shiftId.length()>120){if(token!=null)cashDialogResult(token,false,"No se pudo iniciar la confirmación.");return;}
@@ -280,7 +283,7 @@ public class MainActivity extends Activity {
  final boolean[] granted={false};AlertDialog d=new AlertDialog.Builder(this).setTitle("Confirmar cierre de caja").setMessage("Se registrará el cierre a nombre de "+owner+".").setView(panel).setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",null).create();
  d.setOnDismissListener(x->{cashDialogBusy=false;if(!granted[0])cashDialogResult(token,false,"Cierre cancelado.");});
  d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{if(SystemClock.elapsedRealtime()<loginAllowedAt){pass.setError("Demasiados intentos. Intenta en 30 segundos.");return;}String password=pass.getText().toString();pass.setText("");d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);d.setCancelable(false);
- new Thread(()->{boolean ok=false;try{JSONObject u=users().optJSONObject(owner);ok=cashAccount(u)&&!u.optBoolean("temporary")&&verify(u,password);}catch(Exception ignored){}final boolean verified=ok;runOnUiThread(()->{if(!d.isShowing()||appLocked||!owner.equals(currentUser)){d.dismiss();return;}if(!verified){loginFailures++;if(loginFailures>=5){loginAllowedAt=SystemClock.elapsedRealtime()+30000;loginFailures=0;}pass.setError("Contraseña incorrecta.");d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);d.setCancelable(true);return;}loginFailures=0;loginAllowedAt=0;cashCloseGrant=shiftId;cashCloseUser=owner;cashCloseDeadline=SystemClock.elapsedRealtime()+60000;granted[0]=true;d.dismiss();cashDialogResult(token,true,"");});}).start();
+ new Thread(()->{boolean ok=false;try{JSONObject u=users().optJSONObject(owner);ok=cashAccount(u)&&!u.optBoolean("temporary")&&verify(u,password);}catch(Exception ignored){}final boolean verified=ok;runOnUiThread(()->{if(!d.isShowing()||appLocked||!owner.equals(currentUser)){d.dismiss();return;}if(!verified){loginFailures++;if(loginFailures>=5){loginAllowedAt=SystemClock.elapsedRealtime()+30000;loginFailures=0;}pass.setError("Contraseña incorrecta.");d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);d.setCancelable(true);return;}loginFailures=0;loginAllowedAt=0;cashCloseGrant=shiftId;cashCloseUser=owner;cashCloseDeadline=SystemClock.elapsedRealtime()+60000;granted[0]=true;cashDialogBusy=false;d.dismiss();cashDialogResult(token,true,"");});}).start();
  }));d.show();
  });}
  private boolean cashMovementGuard(JSONObject old,JSONObject next)throws Exception{
@@ -288,7 +291,7 @@ public class MainActivity extends Activity {
  JSONArray beforeCash=old.getJSONArray("cash"),afterCash=next.getJSONArray("cash");
  if(beforeCash.length()!=afterCash.length())return false;
  for(int i=0;i<beforeCash.length();i++){JSONObject a=beforeCash.getJSONObject(i),b=afterCash.getJSONObject(i);if(!a.optString("id").equals(b.optString("id")))return false;
- if(!a.toString().equals(b.toString())){if(previous==null||!a.optString("id").equals(previous.optString("id"))||after!=null||b.optString("closed").isEmpty()||!currentUser.equals(b.optString("closedBy"))||!a.optString("id").equals(cashCloseGrant)||!currentUser.equals(cashCloseUser)||SystemClock.elapsedRealtime()>cashCloseDeadline)return false;for(String field:new String[]{"id","date","user","openedBy","start","passwordVerified"})if(!Objects.equals(a.opt(field),b.opt(field)))return false;}
+ if(!a.toString().equals(b.toString())){if(previous==null||!a.optString("id").equals(previous.optString("id"))||after!=null||b.optString("closed").isEmpty()||!currentUser.equals(b.optString("closedBy"))||!a.optString("id").equals(cashCloseGrant)||!currentUser.equals(cashCloseUser)||SystemClock.elapsedRealtime()>cashCloseDeadline)return false;for(String field:new String[]{"id","date","user","openedBy","passwordVerified"})if(!Objects.equals(a.opt(field),b.opt(field)))return false;if(Double.compare(a.getDouble("start"),b.getDouble("start"))!=0||!b.optBoolean("closePasswordVerified"))return false;}
  }
  for(String key:new String[]{"sales","credits","income","expenses","moves"}){HashSet<String> known=new HashSet<>();JSONArray rows=old.getJSONArray(key),newRows=next.getJSONArray(key);for(int i=0;i<rows.length();i++)known.add(rows.getJSONObject(i).getString("id"));for(int i=0;i<newRows.length();i++){JSONObject row=newRows.getJSONObject(i);if(!known.contains(row.getString("id"))){if(!currentUser.equals(row.optString("user")))return false;boolean nonCashInitial=key.equals("moves")&&"Inicial".equals(row.optString("type"));if(!nonCashInitial&&(previous==null||!currentUser.equals(previous.optString("user"))||!previous.optString("id").equals(row.optString("shiftId"))))return false;}}}
  return true;

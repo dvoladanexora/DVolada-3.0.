@@ -1,0 +1,90 @@
+name: NexPunto — prueba nativa de caja conectada
+on:
+  push:
+    branches: [qa/nexpunto-caja-windows-20261212]
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      DOTNET_ROLL_FORWARD: Major
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: nexpunto-windows
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Preparar Go y WiX CLI
+        run: |
+          $zip="$env:RUNNER_TEMP\nexpunto-go-toolchain.zip"
+          Invoke-WebRequest 'https://go.dev/dl/go1.26.12.windows-amd64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '9c7ccefaccc9865cc5493fb02f6eddc053d45acbc6e86f30ab6c400613d7fcf4') { throw 'Huella de Go incorrecta' }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP\nexpunto-go-toolchain"
+          "$env:RUNNER_TEMP\nexpunto-go-toolchain\go\bin" >> $env:GITHUB_PATH
+          $tool="$env:RUNNER_TEMP\nexpunto-wix"
+          dotnet tool install wix --version 4.0.6 --tool-path $tool --source https://api.nuget.org/v3/index.json
+          if ($LASTEXITCODE -ne 0) { throw 'No se instaló WiX' }
+          $tool >> $env:GITHUB_PATH
+      - name: Compilar y probar instalación y desinstalación local
+        run: |
+          ./build-installer.ps1 -Mode fixture
+          $msi=(Resolve-Path 'dist\NexPunto-setup-fixture-x64.msi').Path
+          $launcher=Join-Path $env:LOCALAPPDATA 'Nexora Systems\NexPunto-Installer-QA\NexPunto.exe'
+          $shortcut=Join-Path ([Environment]::GetFolderPath('Programs')) 'NexPunto Installer QA\NexPunto Installer QA.lnk'
+          $probe = Start-Process node -ArgumentList 'test-win-launch.cjs' -PassThru -NoNewWindow
+          try {
+            $ready=$false
+            for ($i=0; $i -lt 20; $i++) {
+              try { if ((Invoke-WebRequest http://127.0.0.1:4177/ready -TimeoutSec 1).StatusCode -eq 200) { $ready=$true; break } } catch {}
+              Start-Sleep -Milliseconds 500
+            }
+            if (!$ready) { throw 'El sitio QA local no abrió.' }
+            $installed=Start-Process "$env:WINDIR\System32\msiexec.exe" -ArgumentList @('/i',"`"$msi`"",'/qn','/norestart') -Wait -PassThru
+            if ($installed.ExitCode -ne 0) { throw "MSI código de salida $($installed.ExitCode)" }
+            if (!(Test-Path -LiteralPath $launcher) -or !(Test-Path -LiteralPath $shortcut)) { throw 'No se instalaron el exe y el acceso directo esperado.' }
+            Start-Process $shortcut
+            $opened=$false
+            for ($i=0; $i -lt 40; $i++) {
+              $status=Invoke-WebRequest http://127.0.0.1:4177/status -TimeoutSec 2
+              if ($status.Content.Trim() -eq 'edge-opened') { $opened=$true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$opened) { throw 'El acceso directo no abrió el sitio local en Edge.' }
+          } finally {
+            Stop-Process -Id $probe.Id -ErrorAction SilentlyContinue
+            $removed=Start-Process "$env:WINDIR\System32\msiexec.exe" -ArgumentList @('/x',"`"$msi`"",'/qn','/norestart') -Wait -PassThru
+          }
+          if ($removed.ExitCode -ne 0 -or (Test-Path -LiteralPath $launcher) -or (Test-Path -LiteralPath $shortcut)) { throw 'La desinstalación no retiró el programa y su acceso directo.' }
+      - name: Probar acceso directo de caja conectada en Windows
+        run: |
+          ./build-installer.ps1 -Mode connected-qa
+          $msi=(Resolve-Path 'dist\NexPunto-setup-connected-qa-x64.msi').Path
+          $launcher=Join-Path $env:LOCALAPPDATA 'Nexora Systems\NexPunto-Caja-Pruebas\NexPunto.exe'
+          $profile=Join-Path $env:LOCALAPPDATA 'Nexora Systems\NexPunto\Edge-Caja-Pruebas'
+          $shortcut=Join-Path ([Environment]::GetFolderPath('Programs')) 'NexPunto Caja de Pruebas\NexPunto Caja de Pruebas.lnk'
+          $created=$false
+          try {
+            $installed=Start-Process "$env:WINDIR\System32\msiexec.exe" -ArgumentList @('/i',"`"$msi`"",'/qn','/norestart') -Wait -PassThru
+            $created=$installed.ExitCode -eq 0
+            if (!$created -or !(Test-Path -LiteralPath $launcher) -or !(Test-Path -LiteralPath $shortcut)) { throw 'No se instaló la variante aislada.' }
+            Start-Process $shortcut
+            $opened=$false
+            for ($i=0; $i -lt 25; $i++) {
+              $edge=Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object {
+                $_.CommandLine -and $_.CommandLine.Contains('--app=https://nexpunto-caja-qa.dvoladanexora.workers.dev/caja.html') -and $_.CommandLine.Contains($profile)
+              }
+              if ($edge -and (Test-Path -LiteralPath $profile)) { $opened=$true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$opened) { throw 'No se verificó Edge en la dirección y perfil de pruebas.' }
+          } finally {
+            if ($created) {
+              $removed=Start-Process "$env:WINDIR\System32\msiexec.exe" -ArgumentList @('/x',"`"$msi`"",'/qn','/norestart') -Wait -PassThru
+              if ($removed.ExitCode -ne 0 -or (Test-Path -LiteralPath $launcher) -or (Test-Path -LiteralPath $shortcut)) { throw 'Falló la desinstalación de pruebas.' }
+            }
+          }

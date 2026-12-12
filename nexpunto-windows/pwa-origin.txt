@@ -1,0 +1,3 @@
+# Anclar aquí una sola URL completa HTTPS de NexPunto cuando esté verificada.
+# Dejar vacío para bloquear la compilación de release mientras no haya
+# conectividad de PWA + Supabase validada con cuentas sintéticas.

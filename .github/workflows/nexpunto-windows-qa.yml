@@ -63,7 +63,8 @@ jobs:
             $opened=$false
             for ($i=0; $i -lt 40; $i++) {
               $status=Invoke-WebRequest http://127.0.0.1:4177/status -TimeoutSec 2
-              if ($status.Content.Trim() -eq 'edge-opened') { $opened=$true; break }
+              $body=if ($status.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($status.Content) } else { [string]$status.Content }
+            if ($body.Trim() -eq 'edge-opened') { $opened=$true; break }
               Start-Sleep -Seconds 1
             }
             if (!$opened) { throw 'El acceso directo no abrió el sitio local en Edge.' }
@@ -77,6 +78,8 @@ jobs:
         run: |
           Set-Location -LiteralPath $env:NEXPUNTO_SOURCE
           ./build-installer.ps1 -Mode connected-qa
+          $qaHash=(Get-FileHash -Algorithm SHA256 -LiteralPath 'temp-connected-qa\NexPunto.exe').Hash
+          Write-Output "NEX_PUNTO_QA_EXE_SHA256=$qaHash"
           $msi=(Resolve-Path 'dist\NexPunto-setup-connected-qa-x64.msi').Path
           $launcher=Join-Path $env:LOCALAPPDATA 'Nexora Systems\NexPunto-Caja-Pruebas\NexPunto.exe'
           $profile=Join-Path $env:LOCALAPPDATA 'Nexora Systems\NexPunto\Edge-Caja-Pruebas'

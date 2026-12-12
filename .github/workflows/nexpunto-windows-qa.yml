@@ -14,12 +14,22 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: nexpunto-windows
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
+      - name: Obtener código por SHA en un directorio válido
+        working-directory: ${{ runner.temp }}
+        run: |
+          if ($env:GITHUB_SHA -cnotmatch '^[0-9a-f]{40}$') { throw 'SHA no válido' }
+          $archive=Join-Path $env:RUNNER_TEMP 'nexpunto-source.zip'
+          $dest=Join-Path $env:RUNNER_TEMP 'nexpunto-source'
+          Invoke-WebRequest -Uri ("https://codeload.github.com/dvoladanexora/DVolada-3.0./zip/" + $env:GITHUB_SHA) -TimeoutSec 45 -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $dest
+          $roots=@(Get-ChildItem -LiteralPath $dest -Directory)
+          if ($roots.Count -ne 1) { throw 'Archivo fuente inesperado' }
+          $launcher=Join-Path $roots[0].FullName 'nexpunto-windows'
+          if (!(Test-Path -LiteralPath (Join-Path $launcher 'go.mod'))) { throw 'No hay fuente Windows' }
+          "NEXPUNTO_SOURCE=$launcher" >> $env:GITHUB_ENV
       - name: Preparar Go y WiX CLI
+        working-directory: ${{ runner.temp }}
         run: |
           $zip="$env:RUNNER_TEMP\nexpunto-go-toolchain.zip"
           Invoke-WebRequest 'https://go.dev/dl/go1.26.12.windows-amd64.zip' -OutFile $zip
@@ -31,7 +41,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'No se instaló WiX' }
           $tool >> $env:GITHUB_PATH
       - name: Compilar y probar instalación y desinstalación local
+        working-directory: ${{ runner.temp }}
         run: |
+          Set-Location -LiteralPath $env:NEXPUNTO_SOURCE
           ./build-installer.ps1 -Mode fixture
           $msi=(Resolve-Path 'dist\NexPunto-setup-fixture-x64.msi').Path
           $launcher=Join-Path $env:LOCALAPPDATA 'Nexora Systems\NexPunto-Installer-QA\NexPunto.exe'
@@ -61,7 +73,9 @@ jobs:
           }
           if ($removed.ExitCode -ne 0 -or (Test-Path -LiteralPath $launcher) -or (Test-Path -LiteralPath $shortcut)) { throw 'La desinstalación no retiró el programa y su acceso directo.' }
       - name: Probar acceso directo de caja conectada en Windows
+        working-directory: ${{ runner.temp }}
         run: |
+          Set-Location -LiteralPath $env:NEXPUNTO_SOURCE
           ./build-installer.ps1 -Mode connected-qa
           $msi=(Resolve-Path 'dist\NexPunto-setup-connected-qa-x64.msi').Path
           $launcher=Join-Path $env:LOCALAPPDATA 'Nexora Systems\NexPunto-Caja-Pruebas\NexPunto.exe'

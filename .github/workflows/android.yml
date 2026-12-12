@@ -1,4 +1,4 @@
-name: NexPunto 2.9.6 - prueba de inicio animado
+name: NexPunto 2.9.7 - prueba de menú agrupado
 on:
   workflow_dispatch:
   push:
@@ -35,8 +35,8 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep 20
           done
-      - run: cp app/build/outputs/apk/debug/app-debug.apk NexPunto-2.9.6-PRUEBA.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk NexPunto-2.9.7-PRUEBA.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: NexPunto-2.9.6-PRUEBA-APK
-          path: NexPunto-2.9.6-PRUEBA.apk
+          name: NexPunto-2.9.7-PRUEBA-APK
+          path: NexPunto-2.9.7-PRUEBA.apk

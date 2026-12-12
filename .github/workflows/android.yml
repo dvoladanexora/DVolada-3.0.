@@ -1,4 +1,4 @@
-name: NexPunto 2.9.8 - prueba de gráficas financieras
+name: NexPunto 2.9.9 - prueba de barra inferior
 on:
   workflow_dispatch:
   push:
@@ -35,8 +35,8 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep 20
           done
-      - run: cp app/build/outputs/apk/debug/app-debug.apk NexPunto-2.9.8-PRUEBA.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk NexPunto-2.9.9-PRUEBA.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: NexPunto-2.9.8-PRUEBA-APK
-          path: NexPunto-2.9.8-PRUEBA.apk
+          name: NexPunto-2.9.9-PRUEBA-APK
+          path: NexPunto-2.9.9-PRUEBA.apk

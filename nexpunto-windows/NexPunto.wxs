@@ -9,7 +9,7 @@
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="VendorDir" Name="Nexora Systems">
         <Directory Id="InstallDir" Name="$(var.InstallFolder)">
-          <Component Id="Launcher" Guid="*">
+          <Component Id="Launcher" Guid="$(var.LauncherGuid)">
             <File Id="LauncherExe" Source="$(var.SourceExe)" Name="NexPunto.exe" />
             <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
             <RegistryValue Root="HKCU" Key="Software\Nexora Systems\$(var.InstallFolder)"

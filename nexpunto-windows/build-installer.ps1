@@ -13,6 +13,7 @@ if ($Mode -eq 'fixture') {
   $product='NexPunto Installer QA'
   $folder='NexPunto-Installer-QA'
   $upgrade='F69385AA-6025-4C44-89B7-94A7B60449D4'
+  $launcherGuid='B4AB4832-A624-47D6-8301-786E9AA72414'
 } elseif ($Mode -eq 'connected-qa') {
   $target='https://nexpunto-caja-qa.dvoladanexora.workers.dev/caja.html'
   $page=Invoke-WebRequest -Uri $target -MaximumRedirection 0 -TimeoutSec 15
@@ -20,6 +21,7 @@ if ($Mode -eq 'fixture') {
   $product='NexPunto Caja de Pruebas'
   $folder='NexPunto-Caja-Pruebas'
   $upgrade='D2381713-7E16-4B50-8878-3A8B3B43BA46'
+  $launcherGuid='984E7626-09B7-4F86-B7AD-859D1ACDA38D'
 } else {
   $configured=@(Get-Content pwa-origin.txt | ForEach-Object {$_.Trim()} | Where-Object {$_ -and -not $_.StartsWith('#')})
   if ($configured.Count -ne 1 -or $configured[0] -match '^https://nexpunto-caja-qa\.dvoladanexora\.workers\.dev(?:/|$)') { throw 'Falta la dirección HTTPS verificada de la PWA real.' }
@@ -36,6 +38,7 @@ if ($Mode -eq 'fixture') {
   $product='NexPunto'
   $folder='NexPunto'
   $upgrade='23584EDE-71BD-410D-B30D-300AB7241144'
+  $launcherGuid='7D1B9C40-AE63-4C0C-899F-F0E5F044D98A'
 }
 $work=Join-Path $PWD "temp-$Mode"
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -43,7 +46,7 @@ $launcher=Join-Path $work 'NexPunto.exe'
 go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.targetURL=$target -X main.buildMode=$Mode" -o $launcher .
 if ($LASTEXITCODE -ne 0) { throw 'No se compiló NexPunto.exe' }
 $msi=Join-Path $PWD "dist\NexPunto-setup-$Mode-x64.msi"
-wix build -arch x64 -culture es-es -d "ProductName=$product" -d "ProductVersion=$Version" -d "InstallFolder=$folder" -d "UpgradeGuid=$upgrade" -d "SourceExe=$launcher" -o $msi NexPunto.wxs
+wix build -arch x64 -culture es-es -d "ProductName=$product" -d "ProductVersion=$Version" -d "InstallFolder=$folder" -d "UpgradeGuid=$upgrade" -d "SourceExe=$launcher" -d "LauncherGuid=$launcherGuid" -o $msi NexPunto.wxs
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $msi -PathType Leaf)) { throw 'WiX no pudo compilar y validar el MSI.' }
 if ($Mode -eq 'release') {
   $signature=Get-AuthenticodeSignature -FilePath $msi

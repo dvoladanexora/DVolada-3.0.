@@ -1,4 +1,4 @@
-name: NexPunto 2.9.9 - prueba de barra inferior
+name: NexPunto 2.9.10 - prueba de icono activo elevado
 on:
   workflow_dispatch:
   push:
@@ -35,8 +35,8 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep 20
           done
-      - run: cp app/build/outputs/apk/debug/app-debug.apk NexPunto-2.9.9-PRUEBA.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk NexPunto-2.9.10-PRUEBA.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: NexPunto-2.9.9-PRUEBA-APK
-          path: NexPunto-2.9.9-PRUEBA.apk
+          name: NexPunto-2.9.10-PRUEBA-APK
+          path: NexPunto-2.9.10-PRUEBA.apk

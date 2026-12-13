@@ -195,6 +195,7 @@ export default function LiveApp({CustomerHome,audience}){
  const [restaurantTab,setRestaurantTab]=useState('active'),[historyCursor,setHistoryCursor]=useState(null),[nextHistory,setNextHistory]=useState(null);
  const [orderNote,setOrderNote]=useState(''),[printReceipt,setPrintReceipt]=useState(false);
  const [phone,setPhone]=useState('');
+ const [destination,setDestination]=useState(null);
  const [deliveryAddress,setDeliveryAddress]=useState(''),[deliveryMethod,setDeliveryMethod]=useState('delivery');
  const [orders,setOrders]=useState([]),[selectedRestaurantId,setSelectedRestaurantId]=useState('');
  const [orderDetail,setOrderDetail]=useState(null);
@@ -242,7 +243,7 @@ export default function LiveApp({CustomerHome,audience}){
   setCart([]);setCartRestaurantId('');setShoppingRestaurant('');setProducts([]);setCatalogTerm('');
   setOptionsByProduct({});setAppliedCoupon(null);setCouponText('');
   setPendingKey(null);setReplaceCart(null);setDeliveryMethod('delivery');
-  setSelectedPin(null);setCourierProfile(null);setAvailableOrders([]);setPhone('');setDeliveryAddress('');setOrderNote('');
+  setSelectedPin(null);setCourierProfile(null);setAvailableOrders([]);setPhone('');setDeliveryAddress('');setDestination(null);setOrderNote('');
   setStaffCredential(null);setPushEnabled(false);setRefreshWarning('');setStatus('');
  },[audienceShell]);
  const openSession=useCallback((me,clientAccount=false)=>{
@@ -547,20 +548,21 @@ export default function LiveApp({CustomerHome,audience}){
   if(!sessionRef.current)return;
   writeCart(cartAccount,{items:[]});
   setAppliedCoupon(null);setCouponText('');setFlashSelection(null);setPendingKey(null);setCart([]);setCartRestaurantId('');setProducts([]);setShoppingRestaurant('');
-  setOrderNote('');setSelectedPin(null);
+  setOrderNote('');setDestination(null);setSelectedPin(null);
   setStatus(qaView?'Pedido de prueba confirmado.':'Pedido confirmado.');
   load().catch(e=>{if(!handleSessionError(e))setRefreshWarning('Actualizá la lista para ver el pedido.')});
  }
  async function checkout(){
   if(!cartRestaurantId||!cart.length||!cartAccount||checkoutInFlight.current||busy||offline||!restaurant)return;
   if(flashSelection&&!activeFlash)return setError('Revisá la promoción Flash antes de confirmar.');
-  if(deliveryMethod==='delivery'&&deliveryAddress.trim().length<8)return setError('Ingresá una dirección completa.');
+  if(deliveryMethod==='delivery'&&!destination&&deliveryAddress.trim().length<8)return setError('Ingresá una dirección o confirmá un pin para la entrega.');
   if(!/^[0-9]{8}$/.test(phone))return setError('Ingresá los ocho dígitos del teléfono.');
   const key=pendingKey||newKey();
   checkoutInFlight.current=true;
   writeCart(cartAccount,{restaurantId:cartRestaurantId,items:cart,pendingKey:key,coupon:appliedCoupon,flash:flashSelection});
   setPendingKey(key);
   const intent={restaurantId:cartRestaurantId,deliveryMethod,deliveryAddress,phone:'+504'+phone,
+   ...(deliveryMethod==='delivery'&&destination?{deliveryDestination:destination}:{}),
    expectedTotalMinor:subtotal+fee-discount,
    ...(orderNote.trim()?{note:orderNote.trim()}:{}),
    ...(appliedCoupon?{coupon:appliedCoupon.code}:{}),
@@ -701,7 +703,8 @@ export default function LiveApp({CustomerHome,audience}){
    trackingView:tracking?order=>duringRoute(order)?<CustomerLocation api={api} orderId={order.id} offline={offline}/>:null:null,
    transferView:commercial?order=><OrderTransfer api={api} order={order} offline={offline}/>:null,
    cart,restaurantId:cartRestaurantId,restaurant,restaurants,orders,subtotal,fee,discount,money:price,
-   busy,offline,pendingKey,replaceCart,deliveryMethod,setDeliveryMethod,phone,setPhone,deliveryAddress,setDeliveryAddress,
+   busy,offline,pendingKey,replaceCart,deliveryMethod,setDeliveryMethod,phone,setPhone,deliveryAddress,setDeliveryAddress,destination,setDestination,
+   loadDestinations:()=>api.customerDestinations(),saveDestination:body=>api.saveCustomerDestination(body),deleteDestination:id=>api.deleteCustomerDestination(id),
    eligibleFlash,activeFlash,flashSelection,couponText,orderNote,setOrderNote,error,checkout,recoverCheckout,
    changeDraft,favoriteIds,toggleFavorite,flashOffers:offline?[]:flashOffers,
    quantity:(id,delta)=>{if(pendingKey||busy||offline)return;setCart(current=>{const item=current.find(p=>p.productId===id);return item?updateQuantity(current,item,delta):current});resetDiscount()},

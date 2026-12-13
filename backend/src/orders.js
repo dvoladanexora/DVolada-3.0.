@@ -1,3 +1,4 @@
+import {deliveryPinPoint} from './delivery-destination.js';
 import {courierProfile} from './courier-workspace.js';
 import {resolveFlash} from './flash.js';
 import {
@@ -18,11 +19,11 @@ const courierMoves={
  'En camino':['En ubicación']
 };
 const dataOrder=`SELECT id,restaurant_id,customer_id,courier_id,order_number,delivery_method,
- delivery_address,customer_note,status,version,courier_response,courier_offer_expires_at,subtotal_minor,delivery_fee_minor,total_minor,discount_minor,flash_gift_name,pin_attempts,
+ delivery_address,delivery_latitude,delivery_longitude,customer_note,status,version,courier_response,courier_offer_expires_at,subtotal_minor,delivery_fee_minor,total_minor,discount_minor,flash_gift_name,pin_attempts,
  created_at,updated_at FROM online_orders`;
 const briefOrder=`SELECT id,restaurant_id,customer_id,courier_id,order_number,delivery_method,status,version,courier_response,courier_offer_expires_at,
  subtotal_minor,delivery_fee_minor,total_minor,discount_minor,flash_gift_name,created_at,updated_at FROM online_orders`;
-function orderDto(order,{includeAddress=false}={}){
+function orderDto(order,{includeAddress=false,includePin=false}={}){
  if(!order)return null;
  const expired=order.courier_response==='offered'&&order.courier_offer_expires_at<=Math.floor(Date.now()/1000);
  const data={id:order.id,restaurantId:order.restaurant_id,orderNumber:order.order_number,
@@ -32,6 +33,8 @@ function orderDto(order,{includeAddress=false}={}){
    createdAt:order.created_at,updatedAt:order.updated_at};
  if(order.courier_response==='offered'&&!expired)data.offerExpiresAt=order.courier_offer_expires_at;
  if(includeAddress)data.deliveryAddress=order.delivery_address;
+ if(includePin&&typeof order.delivery_latitude==='number'&&typeof order.delivery_longitude==='number')
+  data.deliveryDestination={latitude:order.delivery_latitude,longitude:order.delivery_longitude};
  return data;
 }
 function assertStatusMove(from,to,moves){
@@ -269,7 +272,7 @@ export async function courierOrders(env,actor){
  return {profile,available:available.map(row=>({id:row.id,orderNumber:row.order_number,status:row.status,
   version:row.version,deliveryFeeMinor:row.delivery_fee_minor,restaurantName:row.name})),orders:results.map(order=>{
   const accepted=order.courier_response==='accepted';
-  return {...orderDto(order,{includeAddress:accepted}),restaurantName:order.pickup_name,
+  return {...orderDto(order,{includeAddress:accepted,includePin:accepted}),restaurantName:order.pickup_name,
    ...(accepted?{pickupAddress:order.pickup_address,pickupLatitude:order.latitude,pickupLongitude:order.longitude}:{})};
  })};
 }
@@ -335,14 +338,15 @@ export async function customerCreate(req,env,actor){
  requireRole(actor,'customer');
  if(env.ORDER_CREATION_ENABLED!=='true')throw new ApiError(503,'ORDER_CREATION_DISABLED');
  const body=await readJson(req,16384);
- requireKeys(body,['restaurantId','items','deliveryMethod','deliveryAddress','phone','expectedTotalMinor','coupon','flashId','note']);
+ requireKeys(body,['restaurantId','items','deliveryMethod','deliveryAddress','deliveryDestination','phone','expectedTotalMinor','coupon','flashId','note']);
  const phone=typeof body.phone==='string'?body.phone.replace(/[\s()-]/g,''):'';
  if(!/^\+504[0-9]{8}$/.test(phone))throw new ApiError(400,'PHONE_REQUIRED');
  const restaurantId=requireUuid(body.restaurantId,'restaurantId');
  const deliveryMethod=body.deliveryMethod;
  if(!['delivery','pickup'].includes(deliveryMethod))throw new ApiError(400,'INVALID_DELIVERY_METHOD');
+ const destination=deliveryMethod==='delivery'?deliveryPinPoint(body.deliveryDestination):undefined;
  const deliveryAddress=deliveryMethod==='delivery'
-  ?requireText(body.deliveryAddress,8,300,'deliveryAddress'):'';
+  ?requireText(body.deliveryAddress??'',destination?0:8,300,'deliveryAddress'):'';
  if(!Array.isArray(body.items)||body.items.length<1||body.items.length>20)throw new ApiError(400,'INVALID_ITEMS');
  const items=body.items.map(x=>{
   requireKeys(x,['productId','quantity','optionIds']);
@@ -362,7 +366,7 @@ export async function customerCreate(req,env,actor){
  if(flashId&&coupon)throw new ApiError(400,'PROMOTIONS_EXCLUSIVE');
  if(flashId&&env.QA_FLASH!=='true')throw new ApiError(409,'FLASH_UNAVAILABLE');
  const note=body.note===undefined?undefined:requireText(body.note,0,300,'note')||undefined;
- const intent={restaurantId,deliveryMethod,deliveryAddress,phone,items,expectedTotalMinor,coupon,flashId,note};
+ const intent={restaurantId,deliveryMethod,deliveryAddress,phone,items,expectedTotalMinor,coupon,flashId,note,...(destination?{deliveryDestination:destination}:{})};
  const hash=await sha256(JSON.stringify(intent));
  const replay=async()=>{
   const prev=await env.DB.prepare(`SELECT c.request_hash,o.* FROM order_create_requests c
@@ -413,8 +417,8 @@ export async function customerCreate(req,env,actor){
  const id=crypto.randomUUID(),orderNumber='DV-'+id.replaceAll('-','').slice(0,12).toUpperCase();
  const stmts=[
   env.DB.prepare(`INSERT INTO online_orders(id,restaurant_id,customer_id,order_number,delivery_method,
-   delivery_address,status,version,subtotal_minor,delivery_fee_minor,total_minor,customer_phone_e164,coupon_code,discount_minor,flash_id,flash_gift_name,customer_note) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-   .bind(id,restaurantId,actor.userId,orderNumber,deliveryMethod,deliveryAddress,'Pendiente',1,subtotal,fee,subtotal+fee,phone,coupon??null,discount,flashId??null,flash?.giftName??null,note??''),
+   delivery_address,status,version,subtotal_minor,delivery_fee_minor,total_minor,customer_phone_e164,coupon_code,discount_minor,flash_id,flash_gift_name,customer_note,delivery_latitude,delivery_longitude) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+   .bind(id,restaurantId,actor.userId,orderNumber,deliveryMethod,deliveryAddress,'Pendiente',1,subtotal,fee,subtotal+fee,phone,coupon??null,discount,flashId??null,flash?.giftName??null,note??'',destination?.latitude??null,destination?.longitude??null),
   ...resolved.map(p=>env.DB.prepare(`INSERT INTO online_order_items(id,order_id,product_id,name_snapshot,
     unit_price_minor,quantity,line_total_minor,options_json,options_minor) VALUES(?,?,?,?,?,?,?,?,?)`)
     .bind(crypto.randomUUID(),id,p.id,p.name,p.price_minor,p.quantity,p.price_minor*p.quantity,JSON.stringify(p.options),p.optionsMinor)),
@@ -453,7 +457,7 @@ export async function customerOrder(env,actor,orderId){
  if(!order)throw new ApiError(404,'ORDER_NOT_FOUND');
  const {results=[]}=await env.DB.prepare(`SELECT product_id,name_snapshot,unit_price_minor,quantity,options_json,options_minor,line_total_minor+options_minor*quantity AS line_total_minor
     FROM online_order_items WHERE order_id=? ORDER BY id`).bind(order.id).all();
- return {order:{...orderDto(order,{includeAddress:true}),items:results},
+ return {order:{...orderDto(order,{includeAddress:true,includePin:true}),items:results},
   deliveryPin:order.delivery_method==='delivery'&&!CLOSED.includes(order.status)
     ?await deliveryPin(env.PIN_SECRET,order.id):null};
 }

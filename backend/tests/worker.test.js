@@ -10,7 +10,7 @@ import {drainQaOrderPush,qaPushAudience} from '../src/qa-order-push.js';
 import {hmacHex} from '../src/security.js';
 import {exchangeFirebase,verifyFirebaseIdToken} from '../src/firebase-identity.js';
 
-const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql'].map(file=>
+const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql'].map(file=>
  readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 const PEPPER='test-session-pepper-only-not-production-123456789012345';
 const PIN_SECRET='test-pin-secret-only-not-production-987654321098765';
@@ -2110,4 +2110,41 @@ test('native Control rejects brute force and never accepts a username as a pairi
  for(let i=0;i<12;i++)assert.equal((await login({code:'f'.repeat(32)})).status,401);
  assert.equal((await login({code:'f'.repeat(32)})).status,429);
  assert.equal(f.DB.db.prepare("SELECT COUNT(*) n FROM auth_sessions WHERE device_label='Dvolada Control Android'").get().n,0);
+});
+
+test('GPS checkout snapshots destination and only owner and accepted assigned courier see it',async()=>{
+ const f=await fixture(),restaurantId=f.restaurants[0],point={latitude:14.43,longitude:-89.15};
+ const saved='/api/v1/customer/destinations';
+ const save=body=>f.call(saved,{method:'POST',body});
+ const added=await save({label:'Casa',pin:point});
+ assert.equal(added.status,200);
+ const savedId=added.body.destination.id;
+ assert.equal((await f.call(saved,{by:'customer2'})).body.destinations.length,0);
+ assert.equal((await f.call(saved,{by:'courier'})).status,403);
+ await f.call(saved+'/'+savedId,{by:'customer2',method:'DELETE'});
+ assert.equal((await f.call(saved)).body.destinations[0].id,savedId);
+ const payload={restaurantId,items:[{productId:f.productIds[0],quantity:1}],deliveryMethod:'delivery',
+  deliveryAddress:'',deliveryDestination:point,phone:'+50400000000'};
+ const key=randomUUID();
+ const created=await f.call('/api/v1/customer/orders',{method:'POST',key,body:payload});
+ assert.equal(created.status,201);
+ const id=created.body.order.id,path='/api/v1/customer/orders/'+id;
+ const otherPoint={latitude:15,longitude:-88};
+ assert.equal((await save({label:'casa',pin:otherPoint})).body.destination.id,savedId);
+ assert.equal((await f.call(saved+'/'+savedId,{method:'DELETE'})).status,200);
+ assert.deepEqual((await f.call(path)).body.order.deliveryDestination,point);
+ assert.equal((await f.call(path,{by:'customer2'})).status,404);
+ assert.equal((await f.call('/api/v1/restaurant/orders/'+id,{by:'staffA',restaurantId})).body.order.deliveryDestination,undefined);
+ const replay=await f.call('/api/v1/customer/orders',{method:'POST',key,body:payload});
+ assert.ok(replay.body.replayed);
+ assert.equal((await f.call('/api/v1/customer/orders',{method:'POST',key,body:{...payload,deliveryDestination:otherPoint}})).status,409);
+ assert.equal((await f.call('/api/v1/customer/orders',{method:'POST',key:randomUUID(),body:{...payload,deliveryDestination:{latitude:100,longitude:0}}})).status,400);
+ for(const [i,status] of ['Aceptado','Preparando','Listo'].entries())assert.equal((await f.status(id,'staffA',status,i+1)).status,200);
+ await f.call('/api/v1/courier/availability',{by:'courier',method:'PATCH',body:{available:true}});
+ const assign=await f.call('/api/v1/restaurant/orders/'+id+'/assign',{method:'PATCH',by:'staffA',key:randomUUID(),restaurantId,body:{courierId:f.tokens.courier.id,expectedVersion:4}});
+ assert.equal(assign.status,200);
+ const cards=()=>f.call('/api/v1/courier/orders',{by:'courier'});
+ assert.equal((await cards()).body.orders[0].deliveryDestination,undefined);
+ assert.equal((await f.call('/api/v1/courier/orders/'+id+'/offer',{method:'POST',by:'courier',key:randomUUID(),body:{action:'accept',expectedVersion:5}})).status,200);
+ assert.deepEqual((await cards()).body.orders[0].deliveryDestination,point);
 });

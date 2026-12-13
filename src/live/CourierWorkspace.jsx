@@ -1,3 +1,4 @@
+import {googleDestinationUrl,validDeliveryPoint} from './delivery-destination.js';
 import React,{useEffect,useRef,useState} from 'react';
 import CourierIncident from './CourierIncident.jsx';
 import CourierPinDialog from './CourierPinDialog.jsx';
@@ -132,14 +133,14 @@ function CourierOrder({order,api,busy,offline,profile,action,openChat,tracking})
    {order.status==='En ubicación'&&<CourierPinDialog orderNumber={order.orderNumber} busy={busy} offline={offline}
     onPinEdit={()=>retry.current.delete('pin')} submitPin={pin=>mutate('pin',key=>api.courierDeliver(order,pin,key))}/>}
    {stage===0&&pickup&&!offline&&<a className="dvl-action secondary" href={mapUrl(pickup)} target="_blank" rel="noopener noreferrer">Mapa de recogida</a>}
-   {stage!==0&&order.deliveryAddress&&!offline&&<a className="dvl-action secondary" href={mapUrl(order.deliveryAddress)} target="_blank" rel="noopener noreferrer">Navegar a la entrega</a>}
+   {stage!==0&&(validDeliveryPoint(order.deliveryDestination)||order.deliveryAddress)&&!offline&&<a className="dvl-action secondary" href={googleDestinationUrl(order.deliveryDestination||order.deliveryAddress)} target={validDeliveryPoint(order.deliveryDestination)&&navigator.userAgent.includes("DvoladaAndroid/")?undefined:"_blank"} rel="noopener noreferrer">Navegar a la entrega</a>}
    {tracking&&duringRoute(order)&&<CourierLocation api={api} orderId={order.id} offline={offline}/>}
    <details><summary>Direcciones y contacto</summary>
    <div className="dvl-stack">
     <span>Recogida · {order.pickupAddress||'Consultá la ubicación con el restaurante'}</span>
-    <span>Entrega · {order.deliveryAddress||'Consultá la dirección con el cliente'}</span>
+    <span>Entrega · {order.deliveryAddress||(validDeliveryPoint(order.deliveryDestination)?'Pin confirmado por el cliente':'Consultá la dirección con el cliente')}</span>
     {pickup&&!offline&&<a className="dvl-action secondary" href={mapUrl(pickup)} target="_blank" rel="noopener noreferrer">Mapa de recogida</a>}
-    {order.deliveryAddress&&!offline&&<a className="dvl-action secondary" href={mapUrl(order.deliveryAddress)} target="_blank" rel="noopener noreferrer">Navegar a la entrega</a>}
+    {(validDeliveryPoint(order.deliveryDestination)||order.deliveryAddress)&&!offline&&<a className="dvl-action secondary" href={googleDestinationUrl(order.deliveryDestination||order.deliveryAddress)} target={validDeliveryPoint(order.deliveryDestination)&&navigator.userAgent.includes("DvoladaAndroid/")?undefined:"_blank"} rel="noopener noreferrer">Navegar a la entrega</a>}
     <small>Si el mapa no encuentra la ubicación, confirmala en el chat antes de salir.</small>
    </div>
    <div className="dvl-inline">

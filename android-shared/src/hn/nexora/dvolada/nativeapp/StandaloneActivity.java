@@ -68,8 +68,8 @@ public abstract class StandaloneActivity extends Activity {
   CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(v,false);WebView.setWebContentsDebuggingEnabled(false);
   v.addJavascriptInterface(new FileSaver(v),"DvoladaFile");
   v.setWebViewClient(new WebViewClient(){
-   @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return r.isForMainFrame()?route(w,r.getUrl().toString()):!trusted(r.getUrl().toString());}
-   @Override public boolean shouldOverrideUrlLoading(WebView w,String url){return route(w,url);}
+   @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return r.isForMainFrame()?route(w,r.getUrl().toString(),r.hasGesture()):!trusted(r.getUrl().toString());}
+   @Override public boolean shouldOverrideUrlLoading(WebView w,String url){return route(w,url,false);}
    @Override public void onPageStarted(WebView w,String url,Bitmap icon){if(!trusted(url)&&!(w!=main&&"about:blank".equals(url)&&main!=null&&trusted(main.getUrl()))){w.stopLoading();if(w==main)error("Este enlace no pertenece a Dvolada. Usá Volver a intentar para continuar.");else if(popup!=null)popup.dismiss();return;}if(w==main){lastUrl=url;if(problem!=null)problem.setVisibility(View.GONE);if(progress!=null)progress.setVisibility(View.VISIBLE);}}
    @Override public void onPageFinished(WebView w,String url){CookieManager.getInstance().flush();if(w==main&&progress!=null)progress.setVisibility(View.GONE);if(own(w))w.evaluateJavascript("Object.defineProperty(navigator,'standalone',{value:true,configurable:true});window.dispatchEvent(new Event('appinstalled'));window.print=function(){location.href='dvolada-native:print'};",null);}
    @Override public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){if(w==main&&r.isForMainFrame())error("No pudimos conectar. Revisá Internet y volvé a intentar.");}
@@ -102,7 +102,8 @@ public abstract class StandaloneActivity extends Activity {
    else if(url.startsWith("data:")&&url.length()<MAX_FILE*2){try{int comma=url.indexOf(',');pendingBytes=url.substring(0,comma).contains(";base64")?Base64.decode(url.substring(comma+1),Base64.DEFAULT):java.net.URLDecoder.decode(url.substring(comma+1),"UTF-8").getBytes("UTF-8");pendingUrl=null;saveDialog(name,mime);}catch(Exception e){toast("No se pudo preparar el archivo.");}}
   }});return v;
  }
- private boolean route(WebView v,String url){
+ private boolean route(WebView v,String url,boolean gesture){
+  if(gesture&&v==main&&own(v)&&"courier".equals(role())&&"/repartidores/".equals(Uri.parse(v.getUrl()).getPath())&&openDeliveryDirections(Uri.parse(url)))return true;
   if("dvolada-native:notification-settings".equals(url)){
    if(v==main&&own(v)&&!"control".equals(role()))showAndroidNoticeSettings();return true;
   }
@@ -115,6 +116,17 @@ public abstract class StandaloneActivity extends Activity {
    try{startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage("com.whatsapp"));}catch(ActivityNotFoundException e){try{startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage("com.whatsapp.w4b"));}catch(ActivityNotFoundException absent){toast("WhatsApp no está disponible en este teléfono.");}}return true;
   }
   if("https".equals(scheme))new AlertDialog.Builder(this).setTitle("Enlace externo").setMessage("Este enlace está fuera de Dvolada. Podés copiarlo si lo necesitás.").setPositiveButton("Copiar enlace",new android.content.DialogInterface.OnClickListener(){@Override public void onClick(android.content.DialogInterface d,int which){((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Enlace",url));}}).setNegativeButton("Cerrar",null).show();return true;
+ }
+ private boolean openDeliveryDirections(Uri u){
+  if(!"https".equals(u.getScheme())||!"www.google.com".equals(u.getHost())||!"/maps/dir/".equals(u.getPath())
+    ||u.getPort()!=-1||u.getUserInfo()!=null||u.getFragment()!=null||!"1".equals(u.getQueryParameter("api"))
+    ||u.getQueryParameterNames().size()!=2||u.getQueryParameters("api").size()!=1||u.getQueryParameters("destination").size()!=1)return false;
+  String target=u.getQueryParameter("destination");
+  if(target==null||!target.matches("-?\\d{1,3}(\\.\\d{1,12})?,-?\\d{1,3}(\\.\\d{1,12})?"))return false;
+  String[] pair=target.split(",");
+  if(Math.abs(Double.parseDouble(pair[0]))>90||Math.abs(Double.parseDouble(pair[1]))>180)return false;
+  try{startActivity(new Intent(Intent.ACTION_VIEW,u).setPackage("com.google.android.apps.maps"));return true;}
+  catch(ActivityNotFoundException e){return false;}
  }
  private boolean openRoleApp(Uri destination){
   String path=destination.getPath();

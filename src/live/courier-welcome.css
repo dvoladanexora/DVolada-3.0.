@@ -1,0 +1,15 @@
+.dv32.dv-welcome-mode.dv-restaurant-welcome.dv-courier-welcome .dv-courier-recover{
+ display:block!important;min-height:40px;color:var(--muted);background:transparent;border:0;margin:0 auto;
+}
+.dv32.dv-welcome-mode.dv-courier-welcome .dv-courier-alt{
+ padding:10px 0;color:var(--muted);text-align:start;font-size:14px;
+}
+.dv32.dv-welcome-mode.dv-courier-welcome .dv-courier-alt summary{
+ cursor:pointer;padding:6px 0;
+}
+.dv32.dv-welcome-mode.dv-courier-welcome .dv-restaurant-welcome-form .dvl-panel{
+ padding:0;border:none;background:transparent;box-shadow:none;
+}
+.dv32.dv-welcome-mode.dv-courier-welcome :is(.dv-courier-alt .dvl-login,.dv-restaurant-welcome-form form){
+ padding-top:7px;
+}

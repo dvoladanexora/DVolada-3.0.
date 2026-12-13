@@ -1,0 +1,9 @@
+# Chat y reportes en las tres apps
+
+El acceso flotante aparece en las tres apps con una sesión iniciada. Se mueve con el dedo, ratón o flechas; su tamaño permanece en 56 px. Desde cualquier pantalla se elige la conversación de un pedido propio. Cliente ↔ restaurante, cliente ↔ repartidor y restaurante ↔ repartidor usan canales independientes. Solo participan el cliente, el dueño/encargado y el repartidor asignado que aceptó. El historial de un pedido cerrado se puede leer; no permite mensajes nuevos. Cocina y caja pueden reportar fallos pero no acceden al chat gerencial.
+
+Reportar fallo ofrece ocho categorías y permite escribir un detalle. Otro exige al menos ocho caracteres. El servidor valida la identidad, el restaurante, el origen, la categoría y la longitud; limita a cinco reportes por usuario por hora y conserva idempotencia en los reintentos. Los borradores no se guardan en almacenamiento local. Si falla el envío, se muestra el error sin afirmar que llegó.
+
+En Control, Fallos de apps permite filtrar por aplicación y estado, revisar y resolver con una nota. El servidor aplica acceso administrativo Google y registra cada cambio en auditoría; la versión evita sobrescribir cambios simultáneos. El secreto GOOGLE_ADMIN_EMAILS debe contener únicamente las dos identidades autorizadas. La clave de firma de la APK permanece fuera del repositorio.
+
+Validación: 72 pruebas del backend, 95 pruebas de API/integración/presupuesto de consultas, prueba D1 temporal de GPS y prueba de interfaz con las tres apps. La prueba de interfaz usa respuestas API ficticias sobre los archivos reales compilados y admite Chromium o Electron mediante DVOLADA_TEST_ELECTRON. No sustituye una prueba en teléfonos y cuentas Google reales. La APK inicial de Control es una actividad Android que abre el panel HTTPS con el navegador; necesita Internet. Ver control-android/README.md.

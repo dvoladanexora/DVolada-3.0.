@@ -1,3 +1,4 @@
+import {listCourierIncidents,resolveCourierIncident} from './courier-incidents.js';
 import {ApiError,idempotencyKey,readJson,requireInteger,requireKeys,requireRole,requireText,requireUuid,respond} from './security.js';
 
 const clock=()=>Math.floor(Date.now()/1000);
@@ -77,14 +78,15 @@ async function changeAccount(req,env,actor,id){
 async function claims(env,url){
  const state=filter(url,'status',10),q=filter(url,'q',80);
  if(state)choice(state,claimStates);
- const [claims,assignees]=await Promise.all([
+ const [claims,assignees,courierIncidents]=await Promise.all([
   rows(env.DB.prepare(`SELECT c.*,o.order_number,r.name AS restaurant_name,u.display_name AS assignee_name
     FROM order_claims c JOIN online_orders o ON o.id=c.order_id JOIN restaurants r ON r.id=o.restaurant_id
     LEFT JOIN users u ON u.id=c.assignee_id WHERE (?='' OR c.status=?) AND (?='' OR instr(lower(o.order_number),lower(?))>0)
     ORDER BY (c.status='resolved'),c.updated_at DESC,c.order_id LIMIT 50`).bind(state,state,q,q)),
-  rows(env.DB.prepare("SELECT id,display_name FROM users WHERE account_role='platform_admin' AND status='active' ORDER BY display_name,id LIMIT 100"))
+  rows(env.DB.prepare("SELECT id,display_name FROM users WHERE account_role='platform_admin' AND status='active' ORDER BY display_name,id LIMIT 100")),
+  listCourierIncidents(env,state,q)
  ]);
- return {claims,assignees};
+ return {claims,assignees,courierIncidents};
 }
 
 async function changeClaim(req,env,actor,id){
@@ -246,6 +248,7 @@ export async function controlRoute(req,env,actor,path){
  else if(path.startsWith('accounts/')&&method==='PATCH')data=await changeAccount(req,env,actor,path.slice(9));
  else if(path==='claims'&&method==='GET')data=await claims(env,url);
  else if(path.startsWith('claims/')&&method==='PATCH')data=await changeClaim(req,env,actor,path.slice(7));
+ else if(path.startsWith('courier-incidents/')&&method==='PATCH')data=await resolveCourierIncident(req,env,actor,path.slice('courier-incidents/'.length));
  else if(path==='coupons'&&['GET','POST'].includes(method))data=await coupons(req,env,actor);
  else if(path.startsWith('coupons/')&&method==='PATCH')data=await coupons(req,env,actor,path.slice(8));
  else if(path==='rates'&&['GET','POST'].includes(method)||path==='rates/simulate'&&method==='POST')

@@ -1,5 +1,10 @@
+import {submitAppFailure,controlAppFailures} from './app-failure-reports.js';
+import {offerToAvailableCourier} from './restaurant-auto-offer.js';
+import {courierOrderLocation,customerOrderLocation} from './order-live-location.js';
+import {reportCourierIncident} from './courier-incidents.js';
 import {bankAccount,customerTransfer,reviewTransfers} from './bank-transfers.js';
 import {submitRestaurantApplication,manageRestaurantApplications} from './restaurant-applications.js';
+import {issueRestaurantActivation} from './restaurant-onboarding.js';
 import {controlRoute} from './control-center.js';
 import {commercialControl,publicSpots,rateCourier} from './commercial-control.js';
 import {courierCommercial} from './courier-commercial.js';
@@ -12,7 +17,7 @@ import {
 } from './security.js';
 import {
  restaurantOrders,restaurantOrder,changes,restaurantStatus,assignCourier,
- courierOrders,courierStatus,courierOffer,takeCourierOrder,confirmDelivery,customerCreate,customerOrders,
+ courierOrders,courierStatus,courierOffer,takeCourierOrder,confirmDelivery,customerCreate,customerOrders,customerDeliveryPin,
  customerOrder,customerCancel,customerCheckoutStatus,customerCoupon
 } from './orders.js';
 import { issueQaPushIdentity } from './qa-push-identity.js';
@@ -24,6 +29,7 @@ import {clientPasskey} from './client-passkeys.js';
 import {publicAuthEnabled,googleCustomerEnabled,publicPassword,publicGoogle,biometric} from './public-auth.js';
 import {clientAccessEnabled,readClientCookie,changeClientCookie} from './client-access.js';
 import {inviteOwner} from './privileged-access.js';
+import {changeRestaurantCookie,restaurantEmailAuthenticate,restaurantEmailIdentity} from './restaurant-email-access.js';
 import {staffAccess,staffAuthenticate} from './staff-access.js';
 import {settlements,settlementRule,requireSettlementStaff} from './restaurant-settlements.js';
 import {favorites,clientProfile,conversation,orderClaim} from './client-workspace.js';
@@ -35,6 +41,12 @@ async function route(req,env){
  const url=new URL(req.url);
  const path=url.pathname;
  const method=req.method;
+ const restaurantMode=req.headers.get('x-dvolada-restaurant')==='1';
+ const restaurantPass=/^\/api\/v1\/auth\/restaurant\/password\/(login|activate)$/.exec(path);
+ if(method==='POST'&&restaurantPass)return restaurantEmailAuthenticate(req,env,restaurantPass[1]);
+ if(restaurantMode&&(!/^\/api\/v1\/(restaurant\/|orders\/[0-9a-f-]+\/chat\/(restaurant|dispatch)$|auth\/(me|logout)$|auth\/client\/config$)/i.test(path)||
+   req.headers.has('authorization')||req.headers.get('x-dvolada-admin')==='1'))
+  throw new ApiError(403,'ROLE_FORBIDDEN');
  if(method==='GET'&&path==='/health'){
   await env.DB.prepare('SELECT 1').first();
   return respond(req,env,200,{status:'ok',service:'dvolada-online',version:1});
@@ -121,7 +133,7 @@ async function route(req,env){
  if(method==='GET'&&path==='/api/v1/catalog/flash')
   return respond(req,env,200,{...(env.QA_FLASH==='true'?await flashCatalogue(env):{campaigns:[]}),enabled:env.QA_FLASH==='true'});
  if(method==='GET'&&path==='/api/v1/auth/client/config')
-  return respond(req,env,200,{enabled:clientAccessEnabled(req,env),...(publicAuthEnabled(req,env)?{publicAuth:true,googleCustomer:googleCustomerEnabled(req,env)}:{}),...(env.QA_RESTAURANT_COMMERCIAL==='true'?{commercial:true}:{})});
+  return respond(req,env,200,{enabled:clientAccessEnabled(req,env),...(publicAuthEnabled(req,env)?{publicAuth:true,googleCustomer:googleCustomerEnabled(req,env)}:{}),...(env.QA_RESTAURANT_COMMERCIAL==='true'?{commercial:true}:{}),...(env.DVOLADA_ORDER_TRACKING==='true'?{orderTracking:true}:{})});
  const commercial=env.QA_RESTAURANT_COMMERCIAL==='true';
  const staffLogin=/^\/api\/v1\/auth\/staff\/(claim|login)$/.exec(path);
  if(commercial&&method==='POST'&&staffLogin)return staffAuthenticate(req,env,staffLogin[1]);
@@ -129,7 +141,7 @@ async function route(req,env){
  if(googleRoute)return googleControlAuth(req,env,googleRoute[1]);
  const googleMode=req.headers.get('x-dvolada-admin')==='1';
  if(googleMode&&!/^\/api\/v1\/(admin\/|auth\/(me|logout|revoke-sessions)$)/.test(path))throw new ApiError(403,'ROLE_FORBIDDEN');
- const token=!googleMode&&!req.headers.has('authorization')&&readClientCookie(req,env);
+ const token=!restaurantMode&&!googleMode&&!req.headers.has('authorization')&&readClientCookie(req,env);
  if(token){
   if(!/^\/api\/v1\/(customer\/|orders\/|restaurant\/|courier\/|admin\/|auth\/(me|logout|revoke-sessions|biometric\/(status|begin|finish))$)/.test(path))
    throw new ApiError(403,'ROLE_FORBIDDEN');
@@ -138,7 +150,7 @@ async function route(req,env){
   headers.set('authorization','Bearer '+token);
   req=new Request(req,{headers});
  }
- const actor=googleMode?await googleControlActor(req,env):await identity(req,env);
+ const actor=restaurantMode?await restaurantEmailIdentity(req,env):googleMode?await googleControlActor(req,env):await identity(req,env);
  if(actor.role==='courier'&&(path==='/api/v1/auth/me'||path.startsWith('/api/v1/courier/')||
   /\/chat\/(courier|dispatch)$/.test(path)))await courierProfile(env,actor);
  if(actor.role==='platform_admin'&&!actor.googleAdmin&&googleControlRequired(req,env))throw new ApiError(403,'GOOGLE_ADMIN_REQUIRED');
@@ -152,15 +164,20 @@ async function route(req,env){
  if(token&&!actor.staffRestaurantId&&(actor.role==='courier'?!/^\/api\/v1\/(courier\/|orders\/[0-9a-f-]+\/chat\/(courier|dispatch)$|auth\/(me|logout|revoke-sessions|biometric\/(status|begin|finish))$)/i.test(path):path.startsWith('/api/v1/courier/')))
   throw new ApiError(403,'ROLE_FORBIDDEN');
  if(actor.staffRestaurantId){
-  if((!commercial&&!actor.privilegedPasskey)||!/^\/api\/v1\/(restaurant\/|orders\/[0-9a-f-]+\/chat\/(restaurant|dispatch)$|auth\/(me|logout|revoke-sessions)$)/i.test(path))
+  if((!commercial&&!actor.privilegedPasskey&&!actor.sessionAudience)||!/^\/api\/v1\/(restaurant\/|orders\/[0-9a-f-]+\/chat\/(restaurant|dispatch)$|auth\/(me|logout|revoke-sessions)$)/i.test(path))
    throw new ApiError(403,'ROLE_FORBIDDEN');
  }else if(token&&path.startsWith('/api/v1/restaurant/'))throw new ApiError(403,'ROLE_FORBIDDEN');
 
- if(['POST','PATCH'].includes(method))await mutationRateLimit(env,actor);
+ if(['POST','PATCH','DELETE'].includes(method))await mutationRateLimit(env,actor);
+ const appFailure=/^\/api\/v1\/(customer|restaurant|courier)\/app-reports$/.exec(path);
+ if(appFailure)return submitAppFailure(req,env,actor,appFailure[1]);
+ const controlFailure=/^\/api\/v1\/admin\/control\/app-reports(?:\/([0-9a-f-]{36}))?$/.exec(path);
+ if(controlFailure)return controlAppFailures(req,env,actor,controlFailure[1]);
  const biometricRoute=/^\/api\/v1\/auth\/biometric\/(status|begin|finish)$/.exec(path);
  if(biometricRoute&&(biometricRoute[1]==='status'?method==='GET':method==='POST'))return biometric(req,env,actor,biometricRoute[1]);
  const application=/^\/api\/v1\/admin\/restaurant-applications(?:\/([0-9a-f-]{36}))?$/.exec(path);
  if(application)return manageRestaurantApplications(req,env,actor,application[1]);
+ if(method==='POST'&&path==='/api/v1/admin/restaurant-activation')return issueRestaurantActivation(req,env,actor);
  if(/^\/api\/v1\/admin\/control\/(spots|contracts|finance)(?:\/|$)/.test(path))return commercialControl(req,env,actor,path.slice('/api/v1/admin/control/'.length));
  const courierRating=/^\/api\/v1\/customer\/orders\/([0-9a-f-]{36})\/courier-rating$/.exec(path);
  if(method==='POST'&&courierRating)return respond(req,env,200,await rateCourier(req,env,actor,courierRating[1]));
@@ -175,7 +192,7 @@ async function route(req,env){
     WHERE m.user_id=? AND m.active=1 AND (? IS NULL OR m.restaurant_id=?) ORDER BY r.name LIMIT 50`)
     .bind(actor.userId,actor.staffRestaurantId,actor.staffRestaurantId).all();
   return respond(req,env,200,{user:{id:actor.userId,displayName:actor.displayName,
-    role:actor.role, ...(actor.googleAdmin?{googleAdmin:true}:{}), ...(actor.privilegedPasskey?{privilegedPasskey:true}:{})},restaurants:results});
+    role:actor.role, ...(actor.sessionAudience?{sessionAudience:actor.sessionAudience}:{}), ...(actor.googleAdmin?{googleAdmin:true}:{}), ...(actor.privilegedPasskey?{privilegedPasskey:true}:{})},restaurants:results});
  }
  if(method==='POST'&&path==='/api/v1/auth/revoke-sessions'){
   if(!actor.privilegedPasskey&&!actor.googleAdmin)throw new ApiError(403,'ROLE_FORBIDDEN');
@@ -188,6 +205,7 @@ async function route(req,env){
  if(method==='POST'&&path==='/api/v1/auth/logout'){
   await env.DB.prepare('UPDATE auth_sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL')
    .bind(Math.floor(Date.now()/1000),actor.sessionId).run();
+  if(actor.sessionAudience==='restaurant')return changeRestaurantCookie(respond(req,env,204),'');
   return actor.googleAdmin?clearControlCookie(respond(req,env,204)):changeClientCookie(respond(req,env,204),'');
  }
  const thread=/^\/api\/v1\/orders\/([0-9a-f-]+)\/chat\/(restaurant|courier|dispatch)$/i.exec(path);
@@ -289,7 +307,7 @@ async function route(req,env){
   requireRole(actor,'platform_admin');
   const counts=await env.DB.prepare(`SELECT
    (SELECT count(*) FROM courier_applications a JOIN users u ON u.id=a.user_id WHERE u.account_role='customer' AND u.status='active') AS couriers,
-   (SELECT count(*) FROM restaurant_applications WHERE status='pending') AS business`).first();
+   (SELECT count(*) FROM restaurant_applications a JOIN restaurant_application_email_claims c ON c.application_id=a.id WHERE a.status='pending') AS business`).first();
   return respond(req,env,200,counts);
  }
  if(method==='GET'&&path==='/api/v1/admin/courier-applications')
@@ -384,6 +402,9 @@ async function route(req,env){
   const status=/^\/api\/v1\/restaurant\/orders\/([0-9a-f-]+)\/status$/i.exec(path);
   if(method==='PATCH'&&status)
    return respond(req,env,200,await restaurantStatus(req,env,actor,access,status[1]));
+  const autoOffer=/^\/api\/v1\/restaurant\/orders\/([0-9a-f-]+)\/assign-available$/i.exec(path);
+  if(method==='PATCH'&&autoOffer)
+   return respond(req,env,200,await offerToAvailableCourier(req,env,actor,access,autoOffer[1]));
   const assign=/^\/api\/v1\/restaurant\/orders\/([0-9a-f-]+)\/assign$/i.exec(path);
   if(method==='PATCH'&&assign)
    return respond(req,env,200,await assignCourier(req,env,actor,access,assign[1]));
@@ -398,9 +419,14 @@ async function route(req,env){
   return changeClientCookie(await revokeCourierSessions(req,env,actor),'');
  if(method==='GET'&&path==='/api/v1/courier/orders')
   return respond(req,env,200,await courierOrders(env,actor));
+ const courierLocation=/^\/api\/v1\/courier\/orders\/([0-9a-f-]+)\/location$/i.exec(path);
+ if(courierLocation&&['POST','DELETE'].includes(method))
+  return respond(req,env,200,await courierOrderLocation(req,env,actor,courierLocation[1]));
  const takeOrderMatch=/^\/api\/v1\/courier\/orders\/([0-9a-f-]+)\/take$/i.exec(path);
  if(method==='POST'&&takeOrderMatch)
   return respond(req,env,200,await takeCourierOrder(req,env,actor,takeOrderMatch[1]));
+ const incidentRoute=/^\/api\/v1\/courier\/orders\/([0-9a-f-]+)\/incident$/i.exec(path);
+ if(method==='POST'&&incidentRoute)return reportCourierIncident(req,env,actor,incidentRoute[1]);
  const courierOfferMatch=/^\/api\/v1\/courier\/orders\/([0-9a-f-]+)\/offer$/i.exec(path);
  if(method==='POST'&&courierOfferMatch)
   return respond(req,env,200,await courierOffer(req,env,actor,courierOfferMatch[1]));
@@ -420,6 +446,11 @@ async function route(req,env){
   return respond(req,env,200,await customerCoupon(req,env,actor));
  if(method==='POST'&&path==='/api/v1/customer/orders')
   return respond(req,env,201,await customerCreate(req,env,actor));
+ const customerLocation=/^\/api\/v1\/customer\/orders\/([0-9a-f-]+)\/location$/i.exec(path);
+ if(method==='GET'&&customerLocation)
+  return respond(req,env,200,await customerOrderLocation(env,actor,customerLocation[1]));
+ const pinRoute=/^\/api\/v1\/customer\/orders\/([0-9a-f-]+)\/pin$/i.exec(path);
+ if(method==='GET'&&pinRoute)return respond(req,env,200,await customerDeliveryPin(env,actor,pinRoute[1]));
  const customerDetail=/^\/api\/v1\/customer\/orders\/([0-9a-f-]+)$/i.exec(path);
  if(method==='GET'&&customerDetail)
   return respond(req,env,200,await customerOrder(env,actor,customerDetail[1]));

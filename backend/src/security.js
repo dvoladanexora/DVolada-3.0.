@@ -72,8 +72,8 @@ export function preflight(req,env){
   const origin=req.headers.get('origin');
   if(!allowedOrigin(origin,env))throw new ApiError(403,'ORIGIN_FORBIDDEN');
   const h=securityHeaders(req,env);
-  h.set('access-control-allow-methods','GET,POST,PATCH,OPTIONS');
-  h.set('access-control-allow-headers','Authorization,Content-Type,Idempotency-Key,X-Restaurant-ID');
+  h.set('access-control-allow-methods','GET,POST,PATCH,DELETE,OPTIONS');
+  h.set('access-control-allow-headers','Authorization,Content-Type,Idempotency-Key,X-Restaurant-ID,X-Dvolada-Restaurant');
   h.set('access-control-max-age','600');
   return new Response(null,{status:204,headers:h});
 }

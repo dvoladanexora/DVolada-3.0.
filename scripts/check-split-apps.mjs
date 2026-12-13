@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import worker from '../dist/qa-worker.mjs';
+import {CUSTOMER_ACCOUNT,DVOLADA_APPS} from '../src/dvolada-apps.js';
+const q='dvolada-qa.dvoladanexora.workers.dev', prod='online.example.test';
+const base={DVOLADA_QA_HOST:q,DVOLADA_ONLINE_HOST:prod,DVOLADA_ONLINE_SERVE:'true'};
+const get=(h,path,env=base)=>worker.fetch(new Request('https://'+h+path),env,{});
+const ids=new Set();
+for(const a of DVOLADA_APPS){
+ assert.equal((await get(prod,a.path)).status,404);
+ assert.equal((await get(prod,a.path+'manifest.webmanifest')).status,404);
+ const page=await get(q,a.path);
+ assert.equal(page.status,200);
+ assert.match((await page.text()).replaceAll('&amp;','&'),new RegExp('<title>'+a.name+'</title>'));
+ const manifest=await get(q,a.path+'manifest.webmanifest');
+ assert.equal(manifest.status,200);
+ const config=await manifest.json();
+ assert.equal(config.id,a.path);
+ assert.equal(config.start_url,a.path);
+ assert.equal(config.scope,a.path);
+ assert.equal(config.name,a.name);
+ assert.equal(config.display,'standalone');
+ ids.add(config.id);
+ for(const icon of config.icons){
+  const blob=await get(q,icon.src);
+  assert.equal(blob.headers.get('content-type'),'image/png');
+  const png=Buffer.from(await blob.arrayBuffer());
+  assert.equal(png.subarray(1,4).toString(),'PNG');
+  assert.equal(png.readUInt32BE(16),Number(icon.sizes.split('x')[0]));
+ }
+ const sw=await (await get(q,a.path+'sw.js')).text();
+ assert(sw.includes('const APP_SCOPE='+JSON.stringify(a.path)));
+ assert(sw.includes('dvolada-app-'+a.path.slice(1,-1)+'-'));
+ assert(sw.includes('privatePath(url.pathname)'));
+ const canonical=await get(q,a.path.slice(0,-1)+'?mode=recover');
+ assert.equal(canonical.status,308);
+ assert.equal(canonical.headers.get('location'),'https://'+q+a.path+'?mode=recover');
+ assert.equal((await get(q,a.path+'index.html')).status,308);
+ assert.equal((await get(q,a.path+'no-existe')).status,404);
+ const allowed=await get(prod,a.path,{...base,DVOLADA_SPLIT_APPS_ENABLED:'true'});
+ assert.equal(allowed.status,200);
+}
+assert.equal(ids.size,3);
+const officialClient=await get(prod,'/?guest=1',{...base,DVOLADA_SPLIT_APPS_ENABLED:'true'});
+assert.equal(officialClient.status,307);
+assert.equal(officialClient.headers.get('location'),'https://'+prod+'/cliente/?guest=1');
+assert.equal((await get(prod,'/')).status,200);
+assert.equal((await get(q,CUSTOMER_ACCOUNT)).status,200);
+assert.equal((await get(q,'/cuenta')).status,200);
+assert.equal((await get(prod,'/pruebas',{...base,DVOLADA_SPLIT_APPS_ENABLED:'true'})).status,404);
+console.log('Tres identidades PWA, iconos, enlaces, caché independiente y acceso QA validados.');

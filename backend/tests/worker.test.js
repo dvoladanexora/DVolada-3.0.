@@ -9,7 +9,7 @@ import {drainQaOrderPush,qaPushAudience} from '../src/qa-order-push.js';
 import {hmacHex} from '../src/security.js';
 import {exchangeFirebase,verifyFirebaseIdToken} from '../src/firebase-identity.js';
 
-const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql'].map(file=>
+const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql'].map(file=>
  readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 const PEPPER='test-session-pepper-only-not-production-123456789012345';
 const PIN_SECRET='test-pin-secret-only-not-production-987654321098765';
@@ -1670,6 +1670,10 @@ test('courier ratings require a delivered order belonging to the caller and coun
  assert.equal((await f.call(root,{method:'POST',body:{stars:4}})).status,200);
  assert.equal((await f.call(root,{method:'POST',body:{stars:4}})).status,200);
  assert.equal((await f.call(root,{method:'POST',body:{stars:5}})).status,409);
+ const myOrders=await f.call('/api/v1/customer/orders');
+ assert.equal(myOrders.body.orders.find(order=>order.id===id)?.courierRating,4);
+ const otherOrders=await f.call('/api/v1/customer/orders',{by:'customer2'});
+ assert.equal(otherOrders.body.orders.some(order=>order.id===id),false);
  const directory=await f.call('/api/v1/admin/courier-directory',{by:'platformAdmin'});assert.equal(directory.body.couriers[0].rating,4);assert.equal(directory.body.couriers[0].rating_count,1);
 });
 test('restaurant account filter is based on actual memberships',async()=>{
@@ -2008,13 +2012,56 @@ test('restaurant logo and cover persist independently and stay scoped to the ten
 test('control can read restaurant applications beyond the first page',async()=>{
  const f=await fixture();
  const insert=f.DB.db.prepare(`INSERT INTO restaurant_applications(id,business_name,owner_name,phone,email,location,business_type,plan,notes)
-  VALUES(?,?,'Propietario','+50498765432','fixture@example.test','Centro','Comedor','ONLINE','')`);
+  VALUES(?,?,'Propietario','+50498765432',?,'Centro','Comedor','ONLINE','')`);
  const ids=Array.from({length:51},()=>randomUUID()).sort();
- for(const id of ids)insert.run(id,'Negocio de prueba '+id);
+ for(const id of ids)insert.run(id,'Negocio de prueba '+id,id+'@example.test');
  const route='/api/v1/admin/restaurant-applications';
  const first=await f.call(route,{by:'platformAdmin'});
  assert.equal(first.body.next,ids[49]);
  const next=await f.call(route+'?after='+first.body.next,{by:'platformAdmin'});
  assert.deepEqual([...first.body.applications,...next.body.applications].map(row=>row.id),ids);
  assert.equal(next.body.next,null);
+});
+
+test('application reports from all three roles are private, idempotent, bounded and reviewed with a version guard',async()=>{
+ const f=await fixture();f.env.CORS_ORIGINS+=',https://api.example.test';
+ const origin='https://api.example.test';
+ const report=(role,by,key=randomUUID(),patch={})=>f.call('/api/v1/'+role+'/app-reports',{by,method:'POST',origin,key,restaurantId:f.restaurants[0],body:{category:'chat',detail:'No se abre la conversación.',appVersion:'3.3.0',...patch}});
+ const key=randomUUID(),a=await report('customer','customer',key);assert.equal(a.status,201);assert.equal((await report('customer','customer',key)).body.report.id,a.body.report.id);
+ assert.equal((await report('customer','customer',key,{detail:'Otro texto'})).status,409);
+ assert.equal((await report('customer','customer',randomUUID(),{category:'other',detail:''})).status,400);
+ assert.equal((await report('customer','courier')).status,403);
+ assert.equal((await report('restaurant','customer')).status,403);
+ assert.equal((await report('restaurant','staffB')).status,403);
+ const b=await report('restaurant','staffA'),c=await report('courier','courier');assert.equal(b.status,201);assert.equal(c.status,201);
+ const route='/api/v1/admin/control/app-reports';
+ for(const by of ['customer','courier','staffA'])assert.equal((await f.call(route,{by})).status,403);
+ const list=await f.call(route,{by:'platformAdmin'});assert.equal(list.status,200);assert.equal(list.body.reports.length,3);assert.deepEqual(new Set(list.body.reports.map(r=>r.app_role)),new Set(['customer','restaurant','courier']));
+ assert.equal((await f.call(route+'?app=restaurant',{by:'platformAdmin'})).body.reports[0].restaurant_name,'Restaurante 0');
+ const row=list.body.reports[0];const update=body=>f.call(route+'/'+row.id,{by:'platformAdmin',method:'PATCH',body});
+ assert.equal((await update({version:row.version,status:'resolved',resolution:''})).status,400);
+ assert.equal((await update({version:row.version,status:'review',resolution:''})).status,200);
+ assert.equal((await update({version:row.version,status:'resolved',resolution:'Se corrigió el problema.'})).status,409);
+ assert.equal((await update({version:row.version+1,status:'resolved',resolution:'Se corrigió el problema.'})).status,200);
+ assert.equal((await f.call(route+'?status=resolved',{by:'platformAdmin'})).body.reports[0].resolution,'Se corrigió el problema.');
+ assert.equal((await f.call(route+'?before=invalid',{by:'platformAdmin'})).status,400);
+ for(let i=0;i<4;i++)assert.equal((await report('customer','customer')).status,201);
+ assert.equal((await report('customer','customer')).status,429);
+ assert.equal(f.DB.db.prepare('SELECT COUNT(*) AS n FROM app_failure_reports WHERE reporter_id=?').get(f.tokens.customer.id).n,5);
+});
+
+test('all three chat pairs work in both directions and unrelated users cannot read or send',async()=>{
+ const f=await fixture(),created=await f.create(),id=created.body.order.id;
+ f.DB.db.prepare("UPDATE online_orders SET courier_id=?,courier_response='accepted',status='En camino' WHERE id=?").run(f.tokens.courier.id,id);
+ const path=channel=>'/api/v1/orders/'+id+'/chat/'+channel;
+ for(const [channel,left,right] of [['restaurant','customer','staffA'],['courier','customer','courier'],['dispatch','staffA','courier']]){
+  for(const [by,text] of [[left,'Hola desde '+left],[right,'Respuesta desde '+right]]){
+   const sent=await f.call(path(channel),{by,method:'POST',key:randomUUID(),body:{message:text}});assert.equal(sent.status,200,JSON.stringify(sent.body));
+  }
+  const fromLeft=await f.call(path(channel),{by:left}),fromRight=await f.call(path(channel),{by:right});assert.equal(fromLeft.body.messages.length,2);assert.equal(fromRight.body.messages.length,2);assert.equal(Number(fromLeft.body.messages[0].mine),1);assert.equal(Number(fromRight.body.messages[1].mine),1);
+  for(const by of ['customer2','staffB'])assert.equal((await f.call(path(channel),{by})).status,404);
+ }
+ f.DB.db.prepare("UPDATE online_orders SET status='Cancelado' WHERE id=?").run(id);
+ const closed=await f.call(path('restaurant'),{by:'customer'});assert.equal(closed.body.writable,false);
+ assert.equal((await f.call(path('restaurant'),{by:'customer',method:'POST',key:randomUUID(),body:{message:'No debe enviarse'}})).status,409);
 });

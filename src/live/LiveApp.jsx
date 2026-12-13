@@ -1,13 +1,23 @@
+import CommunicationHub from './CommunicationHub.jsx';
+import AppFailureQueue from './AppFailureQueue.jsx';
+import CustomerPinDialog from './CustomerPinDialog.jsx';
+import AutoCourierOffer from './AutoCourierOffer.jsx';
+import {dispatchable,orderPollDelay,visiblePoll} from './request-budget.js';
+import CourierWelcome from './CourierWelcome.jsx';
+import RestaurantWelcome from './RestaurantWelcome.jsx';
+import InstallWorkspace from './InstallWorkspace.jsx';
 import {OrderTransfer,BankAccountForm,TransferQueue} from './BankTransfers.jsx';
 import FinanceSummary from './FinanceSummary.jsx';
 import {ManualCourier} from './CourierCommercial.jsx';
 import {RestaurantApplicationQueue} from './RestaurantApplications.jsx';
+import {RestaurantActivationForm} from './RestaurantActivation.jsx';
 import RestaurantKitchenDisplay from '../RestaurantKitchenDisplay.jsx';
 import {openKitchenTicket} from '../kitchen-operations.js';
 import SlideConfirm from '../SlideConfirm.jsx';
 import {playOrderChirp} from '../order-chirp.js';
 import {ControlNavigation,ControlSubnavigation,ControlOverview,ControlWorkspace,CourierDirectory} from './ControlWorkspace.jsx';
 import {CourierConsole,CourierApplication,CourierApplications} from './CourierWorkspace.jsx';
+import {CustomerLocation,duringRoute} from './DeliveryTracking.jsx';
 import {StaffSignIn,StaffSecret,ManageStaffAccess,SettlementPanel} from './RestaurantCommercial.jsx';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -29,41 +39,11 @@ import FoodFeed from './FoodFeed.jsx';
 import PublishFood from './PublishFood.jsx';
 import {readCart,writeCart,updateQuantity} from './cart-draft.js';
 
-function OwnerInvitation({restaurantId,invite,disabled}){
- const [login,setLogin]=useState(''),[displayName,setDisplayName]=useState(''),[issued,setIssued]=useState(null);
- async function submit(event){
-  event.preventDefault();
-  const result=await invite(restaurantId,{login:login.trim().toLowerCase(),displayName:displayName.trim()});
-  if(result){setIssued(result);setLogin('');setDisplayName('')}
- }
- if(issued)return <section className="dvl-panel dvl-code-panel" aria-label="Invitación de propietario creada">
-  <h3>Invitación de propietario</h3>
-  <p>Entregala en privado a {issued.login}. Vence a las {new Date(issued.expiresAt*1000).toLocaleTimeString()}.</p>
-  <p>Enviá al propietario este enlace y el código por privado. Debe abrir el enlace, escribir su usuario y pegar el código en Activar acceso.</p>
-  <p>Usuario: <strong>{issued.login}</strong></p>
-  <a className="dvl-action secondary" href="/cuenta?intent=restaurant&amp;mode=recover" target="_blank" rel="noopener noreferrer">Abrir activación de propietario</a>
-  <button type="button" className="dvl-action secondary" onClick={async event=>{
-   const button=event.currentTarget;
-   try{await navigator.clipboard.writeText(window.location.origin+'/cuenta?intent=restaurant&mode=recover');button.textContent='Enlace copiado'}
-   catch{button.textContent='Abrí el enlace y copiá su dirección'}
-  }}>Copiar enlace de activación</button>
-  <label>Código de invitación<input readOnly value={issued.invitation} onFocus={event=>event.target.select()}/></label>
-  <button type="button" className="dvl-action" onClick={()=>setIssued(null)}>Cerrar invitación</button>
- </section>;
- return <form className="dvl-grid dvl-editor" onSubmit={submit}>
-  <label>Nombre del propietario<input autoComplete="off" minLength={2} maxLength={80} required
-   value={displayName} onChange={event=>setDisplayName(event.target.value)}/></label>
-  <label>Usuario del propietario<input autoComplete="off" minLength={4} maxLength={40} required
-   value={login} onChange={event=>setLogin(event.target.value)}/></label>
-  <button type="submit" className="dvl-action" disabled={disabled}>Invitar propietario</button>
- </form>;
-}
-
-const qaView=['/pruebas','/pruebas/'].includes(window.location.pathname);
-const controlView=['/cuenta','/cuenta/'].includes(window.location.pathname)&&new URLSearchParams(window.location.search).get('panel')==='control';
+const legacyQaView=['/pruebas','/pruebas/'].includes(window.location.pathname);
+const legacyControlView=['/cuenta','/cuenta/'].includes(window.location.pathname)&&new URLSearchParams(window.location.search).get('panel')==='control';
 const accountParams=new URLSearchParams(window.location.search);
-const courierIntent=accountParams.get('intent')==='courier';
-const restaurantIntent=accountParams.get('intent')==='restaurant'||(location.hostname==='dvolada-beta.dvoladanexora.workers.dev'&&accountParams.get('beta_rol')==='restaurant');
+const legacyCourierIntent=accountParams.get('intent')==='courier';
+const legacyRestaurantIntent=accountParams.get('intent')==='restaurant'||(location.hostname==='dvolada-beta.dvoladanexora.workers.dev'&&accountParams.get('beta_rol')==='restaurant');
 const apiOrigin=import.meta.env.VITE_DVOLADA_API_URL||window.location.origin;
 const optionPrice=options=>(options||[]).reduce((total,option)=>total+option.price_minor,0);
 const optionsFromReceipt=item=>{try{return JSON.parse(item.options_json||'[]')}catch{return []}};
@@ -106,11 +86,12 @@ function errorLabel(error){
   CHECKOUT_NOT_FOUND:'Aún no encontramos una confirmación. Podés reintentar con los mismos datos.',
   IDEMPOTENCY_KEY_REUSED:'Verificá el pedido anterior antes de intentar una nueva compra.',
   OFFER_EXPIRED:'La oferta venció. Actualizá la lista de pedidos.',
+  NO_COURIER_AVAILABLE:'No hay repartidores disponibles con espacio. Podés volver a intentar o asignar manualmente.',
   COURIER_UNAVAILABLE:'El repartidor ya no está disponible.',
   COURIER_INACTIVE:'Esta cuenta de repartidor está inactiva.',
   SPOT_FINANCIAL_HISTORY:'No se puede eliminar un anuncio con valor contratado. Pausalo para conservar su historial financiero.',
   COURIER_INVITE_UNAVAILABLE:'La invitación ya fue utilizada o la cuenta está inactiva.',
-  LAUNCH_PRICING_FIXED:'Dvolada Online: L 1,500 iniciales, L 500 mensuales y L 5 por entrega al repartidor; sin comisiones porcentuales adicionales.',
+  LAUNCH_PRICING_FIXED:'El contrato de este negocio todavía usa las tarifas anteriores. Revisá sus condiciones antes de cambiar los cobros.',
   FINANCE_BALANCE_CHANGED:'El saldo cambió o el abono supera lo pendiente. Actualizá antes de registrar otro pago.',
   SPOT_USE_RECEIPT:'Registrá los abonos desde Pagos e historial.',
   CONTRACT_PARTIAL_LOCK:'Completá la cuota parcialmente abonada antes de modificar el contrato.',
@@ -159,19 +140,44 @@ function OrderCard({order,children,kitchen=false}){
  return <article className="dvl-order"><div className="dvl-order-head"><strong>#{order.orderNumber||order.id?.slice(0,8)}</strong><span>{orderLabel[order.status]||order.status}</span></div>
  <div className="dvl-order-foot">{!kitchen&&<span>{price(order.totalMinor)}</span>}<span>Versión {order.version}</span><span>{order.deliveryMethod==='delivery'?'Envío':'Recoger'}</span></div>{children}</article>
 }
-export default function LiveApp({CustomerHome}){
+const audienceShells={
+ customer:{name:'Dvolada Cliente',description:'Accedé para hacer y seguir pedidos.',home:'/cliente/'},
+ restaurant:{name:'Dvolada Restaurantes',description:'Ingresá con el acceso de tu restaurante.',home:'/restaurantes/'},
+ courier:{name:'Dvolada Repartidores',description:'Ingresá para entregar pedidos o solicitar acceso.',home:'/repartidores/'}
+};
+const staffRoles=new Set(['owner','manager','kitchen','cashier']);
+function scopedSession(me,audience){
+ // UI boundary only. The original API still enforces permissions on every request.
+ const role=me.user.role;
+ const members=Array.isArray(me.restaurants)?me.restaurants:[];
+ const staff=members.filter(item=>item?.restaurant_id&&staffRoles.has(item.staff_role));
+ if(role==='platform_admin'||me.user.googleAdmin)return {scope:null,restaurants:[]};
+ switch(audience){
+  case 'restaurant':return me.user.sessionAudience==='restaurant'&&staff.length?{scope:'restaurant',restaurants:staff}:{scope:null,restaurants:[]};
+  case 'courier':return {scope:role==='courier'?'courier':role==='customer'&&!members.length&&!me.user.privilegedPasskey?'courier-application':null,restaurants:[]};
+  case 'customer':return {scope:role==='customer'&&!members.length&&!me.user.privilegedPasskey?'customer':null,restaurants:[]};
+  default:return {scope:null,restaurants:[]};
+ }
+}
+export default function LiveApp({CustomerHome,audience}){
+ const audienceShell=Object.hasOwn(audienceShells,audience)?audienceShells[audience]:null;
+ const qaView=!audienceShell&&legacyQaView;
+ const controlView=!audienceShell&&legacyControlView;
+ const courierIntent=!audienceShell&&legacyCourierIntent;
+ const restaurantIntent=audience==='restaurant'||(!audienceShell&&legacyRestaurantIntent);
  const [customerSection]=useState(()=>['#carrito','#mis-pedidos'].includes(window.location.hash)?window.location.hash.slice(1):null);
  const sessionRef=useRef(null),alive=useRef(true),checkoutInFlight=useRef(false),menuRequest=useRef(0);
  const [pushConfig,setPushConfig]=useState(null),[pushEnabled,setPushEnabled]=useState(false);
  const [commercial,setCommercial]=useState(false),[staffCredential,setStaffCredential]=useState(null);
  const [accountEnabled,setAccountEnabled]=useState(false),[accessReady,setAccessReady]=useState(false);
+ const [tracking,setTracking]=useState(false);
  const [publicAuth,setPublicAuth]=useState(false),[googleCustomer,setGoogleCustomer]=useState(false);
  const [newCodes,setNewCodes]=useState(null),[support,setSupport]=useState(null);
  const [flashEnabled,setFlashEnabled]=useState(false),[flashOffers,setFlashOffers]=useState([]),[flashSelection,setFlashSelection]=useState(null);
  const [favoriteIds,setFavoriteIds]=useState([]),[onlyFavorites,setOnlyFavorites]=useState(false);
  const [session,setSession]=useState(null),[accessCode,setAccessCode]=useState('');
  const [status,setStatus]=useState(''),[error,setError]=useState(''),[refreshWarning,setRefreshWarning]=useState('');
- const [scope,setScope]=useState('customer'),[restaurants,setRestaurants]=useState([]),[products,setProducts]=useState([]);
+ const [scope,setScope]=useState(audienceShell?null:'customer'),[restaurants,setRestaurants]=useState([]),[products,setProducts]=useState([]);
  const [shoppingRestaurant,setShoppingRestaurant]=useState(''),[cart,setCart]=useState([]),[catalogTerm,setCatalogTerm]=useState('');
  const [catalogView,setCatalogView]=useState('food');
  const [optionsByProduct,setOptionsByProduct]=useState({}),[appliedCoupon,setAppliedCoupon]=useState(null),[couponText,setCouponText]=useState('');
@@ -189,6 +195,7 @@ export default function LiveApp({CustomerHome}){
  const [newRestaurantName,setNewRestaurantName]=useState(''),[newRestaurantPlan,setNewRestaurantPlan]=useState('ONLINE');
  const [controlSection,setControlSection]=useState('summary');
  const [adminBusinessSearch,setAdminBusinessSearch]=useState(''),[adminCreateOpen,setAdminCreateOpen]=useState(false);
+ const [adminCreatedBusiness,setAdminCreatedBusiness]=useState(null);
  const [adminSelectedId,setAdminSelectedId]=useState(''),[adminMemberId,setAdminMemberId]=useState(''),[adminStaffRole,setAdminStaffRole]=useState('owner');
  const [adminCourierId,setAdminCourierId]=useState('');
  const [adminFee,setAdminFee]=useState(''),[audit,setAudit]=useState(null);
@@ -210,14 +217,14 @@ export default function LiveApp({CustomerHome}){
  const api=useMemo(()=>{
   if(!configured)return null;
   try{return createLiveApi({baseUrl:apiOrigin,getSessionToken:()=>sessionRef.current?.sessionToken,
-   getClientAccount:()=>sessionRef.current?.clientAccount,controlAccess:controlView})}
+   getClientAccount:()=>sessionRef.current?.clientAccount,controlAccess:controlView,restaurantAccess:audience==='restaurant'})}
   catch{return null}
- },[configured]);
+ },[configured,controlView,audience]);
 
  const endLocalSession=useCallback(()=>{
   sessionRef.current=null;menuRequest.current++;
   setNewCodes(null);setSupport(null);setFlashOffers([]);setFlashSelection(null);setFavoriteIds([]);setOnlyFavorites(false);
-  setSession(null);setScope('customer');setSelectedRestaurantId('');
+  setSession(null);setScope(audienceShell?null:'customer');setSelectedRestaurantId('');
   setOrders([]);setOrderDetail(null);setPrintReceipt(false);setRestaurantTab('active');setHistoryCursor(null);setNextHistory(null);setManageProducts([]);setRestaurantCapabilities(null);
   setCouriers([]);setCourierChoice({});setAdminStats(null);setAdminRestaurants([]);
   setControlSection('summary');setAdminBusinessSearch('');setAdminCreateOpen(false);setAdminFee('');setAdminSelectedId('');setAdminCourierId('');setAdminMemberId('');setAudit(null);
@@ -228,18 +235,21 @@ export default function LiveApp({CustomerHome}){
   setPendingKey(null);setReplaceCart(null);setDeliveryMethod('delivery');
   setSelectedPin(null);setCourierProfile(null);setAvailableOrders([]);setPhone('');setDeliveryAddress('');setOrderNote('');
   setStaffCredential(null);setPushEnabled(false);setRefreshWarning('');setStatus('');
- },[]);
+ },[audienceShell]);
  const openSession=useCallback((me,clientAccount=false)=>{
   if(clientAccount)sessionRef.current={clientAccount:me.user.id};
-  const first=me.restaurants?.[0]?.restaurant_id||'';
+  const selected=audienceShell?scopedSession(me,audience):null;
+  const visible=selected?{...me,restaurants:selected.restaurants}:me;
+  const first=visible.restaurants?.[0]?.restaurant_id||'';
+  const next=selected?selected.scope:me.user.role==='platform_admin'?'admin':me.user.role==='courier'?'courier':first?'restaurant':'customer';
   setSelectedRestaurantId(first);
-  setScope(me.user.role==='platform_admin'?'admin':me.user.role==='courier'?'courier':first?'restaurant':'customer');
-  if(me.user.role==='customer'&&!first){
+  setScope(next);
+  if(next==='customer'){
    const draft=readCart(me.user.id);
    setCart(draft.items);setCartRestaurantId(draft.restaurantId);setPendingKey(draft.pendingKey);setAppliedCoupon(draft.coupon||null);setCouponText(draft.coupon?.code||'');setFlashSelection(draft.flash||null);
   }
-  setSession(me);
- },[]);
+  setSession(visible);
+ },[audience,audienceShell]);
  useEffect(()=>{
   if(!api||offline||accessReady)return;
   let active=true;
@@ -247,8 +257,8 @@ export default function LiveApp({CustomerHome}){
    try{
     const config=await api.clientAccess();
     if(!active)return;
-    setAccountEnabled(config.enabled);setCommercial(Boolean(config.commercial));setPublicAuth(Boolean(config.publicAuth));setGoogleCustomer(Boolean(config.googleCustomer));
-    if(config.enabled||controlView){
+    setAccountEnabled(config.enabled);setCommercial(Boolean(config.commercial));setPublicAuth(Boolean(config.publicAuth));setGoogleCustomer(Boolean(config.googleCustomer));setTracking(config.orderTracking===true);
+    if(config.enabled||controlView||audience==='restaurant'){
      const me=await api.me(true);
      if(controlView&&!me.user.googleAdmin)return;
      if(active&&!sessionRef.current)openSession(me,true);
@@ -259,7 +269,7 @@ export default function LiveApp({CustomerHome}){
   }
   restore();
   return()=>{active=false};
- },[api,offline,accessReady,openSession]);
+ },[api,offline,accessReady,openSession,controlView,audience]);
  const handleSessionError=useCallback(error=>{
   if(!(error instanceof LiveApiError)||error.status!==401)return false;
   endLocalSession();
@@ -273,8 +283,11 @@ export default function LiveApp({CustomerHome}){
   panelRef.current={scope,restaurantId:selectedRestaurantId};
  }
 
- const pollingBusy=useRef(false);
+ const pollingBusy=useRef(false),pollDelay=useRef(15000),poller=useRef(null);
  pollingBusy.current=busy;
+ const interval=orderPollDelay({role:scope,orders,profile:courierProfile,tab:restaurantTab,
+  staffRole:session?.restaurants?.find(r=>r.restaurant_id===selectedRestaurantId)?.staff_role});
+ pollDelay.current=interval;
  const load=useCallback(async (view=scope,restaurantId=selectedRestaurantId,poll=false)=>{
   const activeSession=sessionRef.current;
   if(!api||!activeSession||!navigator.onLine)return;
@@ -286,17 +299,20 @@ export default function LiveApp({CustomerHome}){
    const assignment=session?.restaurants?.find(item=>item.restaurant_id===restaurantId)?.staff_role;
    const manages=['owner','manager'].includes(assignment);
    const board=assignment==='cashier'||restaurantTab==='cash'?'unrecorded':restaurantTab==='history'?'history':restaurantTab==='kitchen'?'kitchen':'active';
-   const [result,eligible,menu,capabilities]=await Promise.all([
-    api.restaurantOrders(restaurantId,board==='history'&&restaurantTab==='history'?historyCursor:undefined,board),
-    manages&&(!poll||board==='active')?api.eligibleCouriers(restaurantId):null,
-    manages&&(!poll||restaurantTab==='menu')?api.restaurantProducts(restaurantId):null,
+   const showsOrders=assignment==='cashier'||assignment==='kitchen'||['active','cash','kitchen','history'].includes(restaurantTab);
+   const [result,menu,capabilities]=await Promise.all([
+    showsOrders?api.restaurantOrders(restaurantId,board==='history'&&restaurantTab==='history'?historyCursor:undefined,board):null,
+    manages&&!poll&&restaurantTab==='menu'?api.restaurantProducts(restaurantId):null,
     !poll?api.restaurantCapabilities(restaurantId):null
    ]);
    if(canApply()){
-    setOrders(result.orders||[]);setNextHistory(result.nextCursor||null);
-    if(eligible)setCouriers(eligible.couriers||[]);
+    if(result){setOrders(result.orders||[]);setNextHistory(result.nextCursor||null)}
     if(menu)setManageProducts(menu.products||[]);
     if(capabilities)setRestaurantCapabilities(capabilities);
+   }
+   if(manages&&board==='active'&&result?.orders?.some(dispatchable)&&canApply()){
+    const eligible=await api.eligibleCouriers(restaurantId);
+    if(canApply())setCouriers(eligible.couriers||[]);
    }
   }
   if(view==='courier'){const r=await api.courierOrders();if(canApply()){setOrders(r.orders||[]);setCourierProfile(r.profile);setAvailableOrders(r.available||[])}}
@@ -306,7 +322,7 @@ export default function LiveApp({CustomerHome}){
   }
  },[api,scope,selectedRestaurantId,session,restaurantTab,historyCursor]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
- const cartAccount=session?.user?.role==='customer'&&!session.restaurants?.length?session.user.id:null;
+ const cartAccount=session&&(audienceShell?scope==='customer':session.user?.role==='customer'&&!session.restaurants?.length)?session.user.id:null;
  useEffect(()=>{
   if(cartAccount)writeCart(cartAccount,{restaurantId:cartRestaurantId,items:cart,pendingKey,coupon:appliedCoupon,flash:flashSelection});
  },[cartAccount,cartRestaurantId,cart,pendingKey,appliedCoupon,flashSelection]);
@@ -320,26 +336,22 @@ export default function LiveApp({CustomerHome}){
   let stopped=false;
   if(!controlView)fetch('/push-config',{cache:'no-store'}).then(r=>r.ok?r.json():null)
    .then(config=>{if(!stopped)setPushConfig(config)}).catch(()=>{});
-  api.publicFlash().then(result=>{if(!stopped)setFlashEnabled(result.enabled)}).catch(()=>{});
-  if(!controlView)api.restaurants().then(r=>{if(!stopped)setRestaurants(r.restaurants||[])}).catch(()=>{});
+  if(!audienceShell||audience==='customer')api.publicFlash().then(result=>{if(!stopped)setFlashEnabled(result.enabled)}).catch(()=>{});
+  if(!controlView&&(!audienceShell||audience==='customer'))api.restaurants().then(r=>{if(!stopped)setRestaurants(r.restaurants||[])}).catch(()=>{});
   return()=>{stopped=true};
- },[api,offline]);
+ },[api,offline,audience,audienceShell,controlView]);
  useEffect(()=>{
-  if(!session||!api||offline)return;
-  let live=true,running=false;
-  const refresh=async poll=>{
-   if(!live||running||(poll&&(document.hidden||pollingBusy.current)))return;
-   running=true;
+  if(!session||!api||offline||(audienceShell&&!['customer','restaurant','courier'].includes(scope)))return;
+  let live=true;
+  const stop=visiblePoll({delay:()=>pollDelay.current,task:async poll=>{
+   if(!live||(poll&&pollingBusy.current))return;
    try{await load(scope,selectedRestaurantId,poll)}
    catch(error){if(live&&!handleSessionError(error))setError(errorLabel(error))}
-   finally{running=false}
-  };
-  const foreground=()=>{if(!document.hidden)refresh(false)};
-  refresh(false);
-  const timer=setInterval(()=>refresh(true),15000);
-  document.addEventListener('visibilitychange',foreground);
-  return()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',foreground)};
- },[session,api,scope,selectedRestaurantId,load,offline,handleSessionError]);
+  }});
+  poller.current=stop;
+  return()=>{live=false;stop();if(poller.current===stop)poller.current=null};
+ },[session,api,scope,selectedRestaurantId,load,offline,handleSessionError,audienceShell]);
+ useEffect(()=>{poller.current?.rearm()},[interval]);
 
  useEffect(()=>{
   if(!cartAccount||offline)return;
@@ -354,9 +366,8 @@ export default function LiveApp({CustomerHome}){
   let active=true;
   const refresh=()=>api.customerFlash().then(data=>{if(active)setFlashOffers(data.campaigns)})
    .catch(error=>{if(active&&error.status===401)handleSessionError(error)});
-  refresh();
-  const timer=setInterval(refresh,30000);
-  return()=>{active=false;clearInterval(timer)};
+  const stop=visiblePoll({task:refresh,delay:()=>30000});
+  return()=>{active=false;stop()};
  },[api,cartAccount,offline,flashEnabled,handleSessionError]);
  async function toggleFavorite(id){
   const result=await run(()=>api.setFavorite(id,!favoriteIds.includes(id)),{refresh:false});
@@ -371,6 +382,17 @@ export default function LiveApp({CustomerHome}){
    openSession(await api.me(true),true);
   }catch(error){setError(errorLabel(error))}
   finally{setBusy(false)}
+ }
+ async function authenticateRestaurant(mode,body){
+  await api.restaurantPassword(mode,body);
+  let me;
+  try{me=await api.me(true)}
+  catch(error){if(mode==='activate'&&error.status===401)return 'activated';throw error}
+  if(scopedSession(me,'restaurant').scope!=='restaurant'){
+   if(mode==='activate')return 'activated';
+   throw new LiveApiError('ROLE_FORBIDDEN',403);
+  }
+  setError('');setStatus('');openSession(me,true);
  }
  async function authenticatePassword(mode,body){
   if(busy||offline||!accessReady)return;setBusy(true);setError('');try{const codes=await api.clientPassword(mode,body);if(codes.recovery)setNewCodes(codes);openSession(await api.me(true),true)}catch(error){setError(errorLabel(error))}finally{setBusy(false)}
@@ -454,7 +476,7 @@ export default function LiveApp({CustomerHome}){
    if(sessionRef.current)await (everywhere?api.revokeAccessSessions():api.logout());
    const customer=session?.user.role==='customer'&&!session.restaurants?.length&&!controlView&&!qaView;
    endLocalSession();
-   if(customer){window.location.replace('/');return}
+   if(customer&&(!audienceShell||audience==='customer')){window.location.replace(audienceShell?.home||'/');return}
    if(pushFailure)setStatus('Sesión cerrada. Revisá el permiso de notificaciones de este sitio en el navegador.');
   }catch(e){if(!handleSessionError(e))setError(errorLabel(e))}
   finally{setBusy(false)}
@@ -506,7 +528,7 @@ export default function LiveApp({CustomerHome}){
   if(!sessionRef.current)return;
   writeCart(cartAccount,{items:[]});
   setAppliedCoupon(null);setCouponText('');setFlashSelection(null);setPendingKey(null);setCart([]);setCartRestaurantId('');setProducts([]);setShoppingRestaurant('');
-  setOrderNote('');setSelectedPin({id:result.order.id,pin:result.deliveryPin});
+  setOrderNote('');setSelectedPin(null);
   setStatus(qaView?'Pedido de prueba confirmado.':'Pedido confirmado.');
   load().catch(e=>{if(!handleSessionError(e))setRefreshWarning('Actualizá la lista para ver el pedido.')});
  }
@@ -569,7 +591,7 @@ export default function LiveApp({CustomerHome}){
  async function showCustomerOrder(order){
   return run(async()=>{
    const data=await api.customerOrder(order.id);
-   setSelectedPin({id:order.id,pin:data.deliveryPin,status:data.order.status,receipt:data.order});
+   setSelectedPin({id:order.id,status:data.order.status,receipt:data.order});
   },{refresh:false})
  }
  async function showRestaurantOrder(order){
@@ -608,12 +630,15 @@ export default function LiveApp({CustomerHome}){
  const setBoard=tab=>{setRestaurantTab(tab);setHistoryCursor(null);setNextHistory(null);setOrderDetail(null);setSupport(null);setOrders([])};
  const formattedUserId=session?.user?.id||'';
  const adminMode=Boolean(session&&scope==='admin');
+ const workspace=Boolean(session&&(!audienceShell||scope===audience));
+ const applicant=Boolean(session&&audience==='courier'&&scope==='courier-application');
  const selectControlSection=section=>{if(section==='newBusiness'){setAdminCreateOpen(true);setControlSection('business')}else setControlSection(section);window.scrollTo({top:0,behavior:'auto'})};
- const selectedAdminBusiness=adminRestaurants.find(r=>r.id===adminSelectedId);
+ const selectedAdminBusiness=adminRestaurants.find(r=>r.id===adminSelectedId)||(adminCreatedBusiness?.id===adminSelectedId?adminCreatedBusiness:null);
+ const mayActivateRestaurant=Boolean(adminMode&&(session.user.privilegedPasskey||session.user.googleAdmin));
  const jump=id=>document.getElementById(id)?.scrollIntoView({block:'start'});
  const sectionAction=(change,value,id)=>()=>{change(value);requestAnimationFrame(()=>jump(id))};
- const shortcuts=session?[
-  ['Inicio',Home,()=>window.location.assign('/')],
+ const shortcuts=workspace?[
+  ...(!audienceShell?[['Inicio',Home,()=>window.location.assign('/')]]:[]),
   ...(scope==='customer'?[
    ['Catálogo',Store,()=>jump('catalogo')],['Carrito',ShoppingCart,()=>jump('carrito')],['Pedidos',Package,()=>jump('mis-pedidos')]
   ]:scope==='restaurant'?[
@@ -627,6 +652,12 @@ export default function LiveApp({CustomerHome}){
  useEffect(()=>{
   if(cartAccount&&customerSection)document.getElementById(customerSection)?.scrollIntoView();
  },[cartAccount,customerSection]);
+ if(audience==='restaurant'&&!workspace)return <RestaurantWelcome api={api} offline={offline} checking={Boolean(api&&!accessReady&&!offline)}
+  authenticate={authenticateRestaurant} notice={error}/>;
+ if(audience==='courier'&&!session)return <CourierWelcome api={api} offline={offline} busy={busy} error={error}
+  accountEnabled={accountEnabled} accessReady={accessReady} publicAuth={publicAuth} googleCustomer={googleCustomer}
+  authenticatePassword={authenticatePassword} authenticateClient={authenticateClient}
+  onGoogle={(me,codes)=>{if(codes.recovery)setNewCodes(codes);openSession(me,true)}}/>;
  if(controlView&&!session)return <div className="dvl-app dvl-account-shell"><main className="dvl-main">{!accessReady&&!offline?<p role="status">Verificando acceso…</p>:<GoogleAdminSignIn api={api} offline={offline} onSuccess={me=>openSession(me,true)}/>}</main></div>;
  if(courierIntent&&cartAccount&&!qaView)return <div className="dvl-app"><main className="dvl-main">
   <h1>Afiliación de repartidores</h1>
@@ -645,8 +676,10 @@ export default function LiveApp({CustomerHome}){
   const hashPage=window.location.hash.slice(1);
   const initialPage=customerSection==='carrito'?'cart':customerSection==='mis-pedidos'?'orders':
    ['home','cart','orders','account','restaurants','favorites','invite','install'].includes(hashPage)?hashPage:
-   new URLSearchParams(window.location.search).get('intent')==='courier'?'account':'home';
+   courierIntent?'account':'home';
   const liveCustomer={
+   pinView:order=><CustomerPinDialog api={api} order={order} offline={offline}/>,
+   trackingView:tracking?order=>duringRoute(order)?<CustomerLocation api={api} orderId={order.id} offline={offline}/>:null:null,
    transferView:commercial?order=><OrderTransfer api={api} order={order} offline={offline}/>:null,
    cart,restaurantId:cartRestaurantId,restaurant,restaurants,orders,subtotal,fee,discount,money:price,
    busy,offline,pendingKey,replaceCart,deliveryMethod,setDeliveryMethod,phone,setPhone,deliveryAddress,setDeliveryAddress,
@@ -663,13 +696,13 @@ export default function LiveApp({CustomerHome}){
    rateCourier:(order,stars)=>action(()=>api.rateCourier(order.id,stars)),
    support:(order,mode)=>setSupport({id:order.id,mode,order}),
    cancelOrder:o=>action(()=>api.cancelOrder(o,newKey())),
-   supportView:support&&(support.order||orders.some(o=>o.id===support.id))?<ClientSupport key={support.id+support.mode} mode={support.mode} order={support.order||orders.find(o=>o.id===support.id)} api={api} offline={offline} close={()=>setSupport(null)} onSessionError={handleSessionError}/>:null,
+   supportView:null,communicationHub:true,
    displayName:session.user.displayName,rename:async name=>{const data=await run(()=>api.renameClient(name),{refresh:false});if(data)setSession(old=>({...old,user:{...old.user,displayName:name}}));return Boolean(data)},
-   logout:()=>logout(),application:accountEnabled?<><CourierApplication api={api} busy={busy} offline={offline} account={cartAccount} run={run}/>{publicAuth&&<AccountBiometrics api={api} busy={busy} offline={offline} run={run} errorLabel={errorLabel}/>}</>:null,
+   logout:()=>logout(),application:accountEnabled?<>{!audienceShell&&<CourierApplication api={api} busy={busy} offline={offline} account={cartAccount} run={run}/>} {publicAuth&&<AccountBiometrics api={api} busy={busy} offline={offline} run={run} errorLabel={errorLabel}/>}</>:null,
    notifications:pushConfig?.enabled?<div className="dvl-inline"><Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>{pushEnabled?'Desactivar notificaciones':'Activar notificaciones'}</Action></div>:null,
    notice:<><ClientCodes codes={newCodes} close={()=>setNewCodes(null)}/>{offline&&<WaitOrError message="Sin conexión. No se pueden enviar pedidos." warning/>}<WaitOrError message={error} warning/><WaitOrError message={status}/><WaitOrError message={refreshWarning}/></>
   };
-  return <CustomerHome key={cartAccount} connected customerId={cartAccount} initialPage={initialPage} liveCustomer={liveCustomer} onSignOut={()=>logout()}/>;
+  return <><CustomerHome key={cartAccount} connected customerId={cartAccount} initialPage={initialPage} liveCustomer={liveCustomer} onSignOut={()=>logout()}/>{support&&(support.order||orders.some(o=>o.id===support.id))&&<ClientSupport key={support.id+support.mode} mode={support.mode} order={support.order||orders.find(o=>o.id===support.id)} api={api} offline={offline} close={()=>setSupport(null)} onSessionError={handleSessionError}/>}<CommunicationHub key={'comms-'+cartAccount} role="customer" orders={orders} api={api} offline={offline} openChat={(order,mode)=>setSupport({id:order.id,order,mode})} chatOpen={Boolean(support)} onSessionError={handleSessionError}/></>;
  }
  return <div className={adminMode?"dvl-app dvl-account-shell dvl-admin-shell":session?"dvl-app dvl-account-shell":publicAuth&&!restaurantIntent&&!qaView?"dvl-app dvl-customer-auth":"dvl-app"}>
   {adminMode?<header className="dvl-header dvl-admin-header">
@@ -679,21 +712,21 @@ export default function LiveApp({CustomerHome}){
     <button type="button" className="dvl-admin-icon-button" aria-label="Actualizar Centro de Control" title="Actualizar" disabled={busy||offline} onClick={()=>run(()=>load(scope,selectedRestaurantId),{refresh:false})}><RefreshCw size={18}/></button>
     <button type="button" className="dvl-admin-icon-button" aria-label="Mi acceso" title="Mi acceso" onClick={()=>selectControlSection('security')}><Users size={19}/></button>
    </div>
-  </header>:<header className="dvl-header"><div className="dvl-brand"><img className="dvl-official-logo" src={import.meta.env.BASE_URL+'logo.png'} alt="Dvolada" /><div><strong>Dvolada</strong><small>Pedí fácil, que te llega de volada</small></div></div>
-   <div className="dvl-head-actions"><a className="dvl-action secondary" href="/">Inicio</a><label className="dvl-theme">Tema<select aria-label="Tema visual" value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Automático</option></select></label>{session&&<span>{session.user.displayName}</span>}{session&&<Action kind="secondary" disabled={busy||offline} onClick={()=>logout()}><LogOut size={15}/> Salir</Action>}</div></header>}
-  {adminMode?<ControlNavigation api={api} offline={offline} section={controlSection} setSection={selectControlSection} flash={flashEnabled} commercial={commercial}/>:session&&<nav className="dvl-shortcuts" aria-label="Navegación principal">{shortcuts.map(([label,Icon,action])=>
+  </header>:<header className="dvl-header"><div className="dvl-brand"><img className="dvl-official-logo" src={import.meta.env.BASE_URL+'logo.png'} alt="Dvolada" /><div><strong>Dvolada</strong><small>{audienceShell?.name||'Pedí fácil, que te llega de volada'}</small></div></div>
+   <div className="dvl-head-actions">{(audience==='restaurant'||audience==='courier')&&<InstallWorkspace/>}{(!audienceShell||audience==='customer')&&<a className="dvl-action secondary" href={audienceShell?.home||'/'}>Inicio</a>}<label className="dvl-theme">Tema<select aria-label="Tema visual" value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Automático</option></select></label>{session&&<span>{session.user.displayName}</span>}{session&&<Action kind="secondary" disabled={busy||offline} onClick={()=>logout()}><LogOut size={15}/> Salir</Action>}</div></header>}
+  {adminMode?<ControlNavigation api={api} offline={offline} section={controlSection} setSection={selectControlSection} flash={flashEnabled} commercial={commercial}/>:workspace&&<nav className="dvl-shortcuts" aria-label="Navegación principal">{shortcuts.map(([label,Icon,action])=>
    <button type="button" key={label} onClick={action}><Icon size={20} aria-hidden="true"/>{label}</button>)}</nav>}
   <main className="dvl-main">
   <div className="dvl-intro"><span className="dvl-kicker">NEXORA SYSTEMS · DVOLADA ONLINE</span>
-   <h1>{session?(scope==='restaurant'&&selectedBusiness?.staff_role==='kitchen'?'Cocina':roles[scope]) :(qaView?'Dvolada · Entorno de pruebas':restaurantIntent?'Acceso de restaurantes':customerSection==='mis-pedidos'?'Mis pedidos':customerSection==='carrito'?'Tu carrito':'Dvolada · Mi cuenta')}</h1>
-   <p>{adminMode?'Administrá tu red de negocios y entregas.':session?'Gestioná tu actividad en Dvolada.':restaurantIntent?'Ingresá con el acceso de tu negocio.':customerSection==='mis-pedidos'?'Iniciá sesión para consultar tus pedidos y su seguimiento.':customerSection==='carrito'?'Iniciá sesión para continuar tu pedido.':'Accedé para hacer y seguir pedidos con seguridad.'}</p></div>
+   <h1>{audienceShell&&!(workspace&&scope==='restaurant'&&kitchenRole)?audienceShell.name:session?(scope==='restaurant'&&selectedBusiness?.staff_role==='kitchen'?'Cocina':roles[scope]) :(qaView?'Dvolada · Entorno de pruebas':restaurantIntent?'Acceso de restaurantes':customerSection==='mis-pedidos'?'Mis pedidos':customerSection==='carrito'?'Tu carrito':'Dvolada · Mi cuenta')}</h1>
+   <p>{audienceShell&&!workspace?audienceShell.description:adminMode?'Administrá tu red de negocios y entregas.':session?'Gestioná tu actividad en Dvolada.':restaurantIntent?'Ingresá con el acceso de tu negocio.':customerSection==='mis-pedidos'?'Iniciá sesión para consultar tus pedidos y su seguimiento.':customerSection==='carrito'?'Iniciá sesión para continuar tu pedido.':'Accedé para hacer y seguir pedidos con seguridad.'}</p></div>
   {offline&&<div className="dvl-offline" role="alert"><WifiOff size={19}/> Sin conexión. Los pedidos se muestran como potencialmente desactualizados; las acciones están bloqueadas.</div>}
   <WaitOrError message={status}/>
   <WaitOrError message={error} warning/>
   <WaitOrError message={refreshWarning}/>
-  {session&&(!adminMode||controlSection==='security')&&<details className={adminMode?'dvl-panel dvl-admin-details':undefined}><summary>Datos de vinculación</summary><div className="dvl-id-note"><span>ID de vinculación: <code>{formattedUserId}</code></span><Action kind="text"
+  {workspace&&(!adminMode||controlSection==='security')&&<details className={adminMode?'dvl-panel dvl-admin-details':undefined}><summary>Datos de vinculación</summary><div className="dvl-id-note"><span>ID de vinculación: <code>{formattedUserId}</code></span><Action kind="text"
    onClick={()=>navigator.clipboard?.writeText(formattedUserId).catch(()=>{})}>Copiar</Action></div></details>}
-    {(session?.user.privilegedPasskey||session?.user.googleAdmin)&&(!adminMode||controlSection==='security')&&<Action kind="text" disabled={busy||offline}
+    {workspace&&(session?.user.privilegedPasskey||session?.user.googleAdmin)&&(!adminMode||controlSection==='security')&&<Action kind="text" disabled={busy||offline}
    onClick={()=>{if(window.confirm('¿Cerrar todas las sesiones de esta cuenta?'))logout(true)}}>Cerrar todas mis sesiones</Action>}
   {staffCredential&&<StaffSecret code={staffCredential} close={()=>setStaffCredential(null)} issued/>}
   {!session&&commercial&&accountEnabled&&(restaurantIntent||qaView)&&<StaffSignIn authenticate={authenticateStaff} disabled={busy||offline}/>}
@@ -704,8 +737,8 @@ export default function LiveApp({CustomerHome}){
    <section className="dvl-panel dvl-stack" aria-label="Otras opciones de acceso">{googleCustomer&&<CustomerGoogleButton api={api} offline={offline} onSuccess={(me,codes)=>{if(codes.recovery)setNewCodes(codes);openSession(me,true)}}/>}
     <button type="button" className="dvl-action secondary" disabled={busy||offline} onClick={()=>authenticateClient('login',{login:''})}>Ingresar con huella o Face ID</button>
     <p className="dvl-muted">Usá la huella, el rostro o el PIN del dispositivo si ya activaste una llave de acceso.</p>
-    <a href="/?guest=1">Continuar como invitado</a>
-   </section></>:<ClientAccess authenticate={authenticateClient} busy={busy} offline={offline}/>}</>}
+    {audience!=='courier'&&<a href={(audienceShell?.home||'/')+'?guest=1'}>Continuar como invitado</a>}
+   </section></>:<ClientAccess audience={audience} authenticate={authenticateClient} busy={busy} offline={offline}/>}</>}
   {qaView&&!session&&(accessReady||offline)&&<form className="dvl-panel dvl-login" onSubmit={signIn}>
    <h2>Ingresá con tu acceso de pruebas</h2>
    <label>Código de acceso<input type="password" autoComplete="off" value={accessCode}
@@ -713,8 +746,16 @@ export default function LiveApp({CustomerHome}){
    <button type="submit" className="dvl-action" disabled={busy||offline||accessCode.trim().length!==43}>Iniciar sesión</button>
    <a href="/">Explorar catálogo sin iniciar sesión</a>
   </form>}
-  {session&&<>
-   {(!adminMode||availableScopes.length>1)&&<nav className="dvl-roles" aria-label="Paneles autorizados">{availableScopes.map(s=><button key={s} className={scope===s?'active':''}
+  {audienceShell&&!session&&accessReady&&!accountEnabled&&<WaitOrError message="El acceso a esta aplicación no está habilitado por el momento." warning/>}
+  {applicant&&<section className="dvl-stack" aria-label="Afiliación de repartidores">
+   <CourierApplication key={session.user.id} api={api} busy={busy} offline={offline} account={session.user.id} run={run} standalone onApproved={openSession}/>
+  </section>}
+  {audienceShell&&session&&!workspace&&!applicant&&<section className="dvl-panel" aria-label="Acceso no autorizado">
+   <h2>Esta cuenta no tiene acceso a esta aplicación</h2>
+   <p>{audience==='restaurant'?'Para entrar, tu cuenta necesita una asignación al restaurante. Pedile al propietario que revise tu acceso.':audience==='courier'?'Ingresá con tu cuenta de repartidor o con una cuenta personal para solicitar acceso.':'Ingresá con tu cuenta personal de cliente.'}</p>
+  </section>}
+  {workspace&&<>
+   {(!adminMode||availableScopes.length>1)&&<nav className="dvl-roles" aria-label={audienceShell?'Acciones de esta aplicación':'Paneles autorizados'}>{!audienceShell&&availableScopes.map(s=><button key={s} className={scope===s?'active':''}
     onClick={()=>{setScope(s);setError('');setSupport(null);setSelectedPin(null);setOrderDetail(null)}}>{s==='customer'?<ShoppingBag size={17}/>:s==='restaurant'?<Store size={17}/>:s==='courier'?<Bike size={17}/>:<ShieldCheck size={17}/>} {roles[s]}</button>)}
     {!adminMode&&<Action kind="secondary" disabled={busy||offline} onClick={()=>run(()=>load(scope,selectedRestaurantId),{refresh:false})}><RefreshCw size={15}/> Actualizar</Action>}
     {pushConfig?.enabled&&<>
@@ -722,11 +763,12 @@ export default function LiveApp({CustomerHome}){
      <Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(false)}>Desactivar notificaciones</Action>
     </>}
    </nav>}
+    {session&&['customer','restaurant','courier'].includes(scope)&&<CommunicationHub key={session.user.id+scope} role={scope} orders={orders} api={api} offline={offline} restaurantId={selectedRestaurantId} canChat={scope!=='restaurant'||canManage} openChat={(order,mode)=>setSupport({id:order.id,order,mode})} chatOpen={Boolean(support)} onSessionError={handleSessionError}/>}
     {support&&(support.order||orders.some(order=>order.id===support.id))&&<ClientSupport key={support.id+support.mode}
      mode={support.mode} counterpart={support.mode==='dispatch'?(scope==='courier'?'Restaurante':'Repartidor'):scope!=='customer'?'Cliente':null} order={support.order||orders.find(order=>order.id===support.id)} api={api} offline={offline}
      close={()=>setSupport(null)} onSessionError={handleSessionError}/>}
    {scope==='customer'&&<div className="dvl-columns">
-    {accountEnabled&&<CourierApplication api={api} busy={busy} offline={offline} account={session.user.id} run={run}/>}
+    {!audienceShell&&accountEnabled&&<CourierApplication api={api} busy={busy} offline={offline} account={session.user.id} run={run}/>}
     <FlashOffers campaigns={offline?[]:flashOffers} money={price} open={viewProducts}/>
     <section className="dvl-panel" id="catalogo"><h2>Restaurantes afiliados</h2>
      {!shoppingRestaurant?<div className="dvl-stack">
@@ -813,7 +855,9 @@ export default function LiveApp({CustomerHome}){
     </section>
     <section className="dvl-panel dvl-span" id="mis-pedidos"><h2>Mis pedidos</h2>
       {orders.length?<div className="dvl-grid">{orders.map(o=><OrderCard key={o.id} order={o}>
-      <Action kind="secondary" disabled={busy||offline} onClick={()=>showCustomerOrder(o)}>Ver detalle / PIN</Action>
+      {tracking&&duringRoute(o)&&<CustomerLocation api={api} orderId={o.id} offline={offline}/>}
+      <Action kind="secondary" disabled={busy||offline} onClick={()=>showCustomerOrder(o)}>Ver detalle</Action>
+      <CustomerPinDialog api={api} order={o} offline={offline}/>
       <Action kind="secondary" disabled={offline} onClick={()=>setSupport({id:o.id,mode:'restaurant'})}>Chat con restaurante</Action>
       {o.courierResponse==='accepted'&&<Action kind="secondary" disabled={offline}
        onClick={()=>setSupport({id:o.id,mode:'courier'})}>Chat con repartidor</Action>}
@@ -825,9 +869,6 @@ export default function LiveApp({CustomerHome}){
        {selectedPin.receipt&&<>{selectedPin.receipt.flashGiftName&&<p>Regalo: {selectedPin.receipt.flashGiftName}</p>}<ul>{selectedPin.receipt.items.map(item=><li key={item.product_id}>
         {item.quantity} × {item.name_snapshot}{(item.optionNames||optionsFromReceipt(item).map(option=>option.name)).map(name=>' · '+name)}
        </li>)}</ul><span>Total: {price(selectedPin.receipt.totalMinor)}</span></>}
-       <p>
-       {selectedPin.pin?'PIN de entrega: '+selectedPin.pin:'Sin PIN de entrega disponible'}</p>
-       <small>Compartí el PIN únicamente con tu repartidor cuando recibás el pedido.</small>
        <Action kind="text" onClick={()=>setSelectedPin(null)}>Ocultar</Action></div>}
     </section>
    </div>}
@@ -920,10 +961,12 @@ export default function LiveApp({CustomerHome}){
        (selectedBusiness?.staff_role==='kitchen'&&['Preparando','Listo'].includes(next))).map(next=><Action key={next} disabled={busy||offline}
         onClick={()=>action(()=>api.restaurantStatus(selectedRestaurantId,o,next,newKey()))}>{{Aceptado:'Aceptar pedido',Rechazado:'Rechazar pedido',Preparando:'Preparar pedido',Listo:'Marcar listo',Cancelado:'Cancelar pedido'}[next]||next}</Action>)}</div>
       {canManage&&o.status==='Listo'&&o.deliveryMethod==='pickup'&&<Action disabled={busy||offline} onClick={()=>action(()=>api.restaurantStatus(selectedRestaurantId,o,'Entregado',newKey()))}>Entregar en mostrador</Action>}
-      {canManage&&o.deliveryMethod==='delivery'&&!o.courierId&&['Aceptado','Preparando','Listo'].includes(o.status)&&
-       <div className="dvl-assign"><label>Repartidor<select value={courierChoice[o.id]||''} onChange={e=>setCourierChoice(x=>({...x,[o.id]:e.target.value}))}>
+      {canManage&&dispatchable(o)&&
+       <div className="dvl-stack"><AutoCourierOffer order={o} restaurantId={selectedRestaurantId} api={api} busy={busy} offline={offline} run={run}
+        onSent={()=>setStatus('Oferta enviada. Esperá a que el repartidor la acepte.')}/>
+       <div className="dvl-assign"><label>Elegir repartidor<select value={courierChoice[o.id]||''} onChange={e=>setCourierChoice(x=>({...x,[o.id]:e.target.value}))}>
         <option value="">Seleccioná repartidor</option>{couriers.map(c=><option key={c.id} value={c.id}>{c.name} ({c.active_orders}/{c.max_orders})</option>)}</select></label>
-       <Action kind="secondary" disabled={busy||offline||!courierChoice[o.id]} onClick={()=>action(()=>api.assignCourier(selectedRestaurantId,o,courierChoice[o.id],newKey()))}>Asignar</Action></div>}
+       <Action kind="secondary" disabled={busy||offline||!courierChoice[o.id]} onClick={()=>action(()=>api.assignCourier(selectedRestaurantId,o,courierChoice[o.id],newKey()))}>Asignar manualmente</Action></div></div>}
     </OrderCard>)}{!orders.length&&<div className="dvl-panel"><Package size={27}/><p>{kitchenRole?'Sin comandas pendientes.':'Aún no hay pedidos en esta vista.'}</p></div>}</div>
     {restaurantTab==='history'&&<div className="dvl-inline">
      {historyCursor&&<Action kind="secondary" disabled={busy||offline} onClick={()=>{setHistoryCursor(null);setOrderDetail(null)}}>Más recientes</Action>}
@@ -931,7 +974,7 @@ export default function LiveApp({CustomerHome}){
     </div>}
     </>}
     </div>}
-   {scope==='courier'&&<CourierConsole api={api} profile={courierProfile} orders={orders} availableOrders={availableOrders} busy={busy} offline={offline}
+   {scope==='courier'&&<CourierConsole api={api} tracking={tracking} profile={courierProfile} orders={orders} availableOrders={availableOrders} busy={busy} offline={offline}
     action={action} run={run} money={price} errorLabel={errorLabel} endSession={endLocalSession}
     openChat={(order,mode)=>setSupport({id:order.id,order,mode})}/>}
    {scope==='admin'&&<div className="dvl-stack dvl-admin-content" id="control-secciones">
@@ -939,6 +982,7 @@ export default function LiveApp({CustomerHome}){
     {controlSection==='summary'&&<ControlOverview stats={adminStats} setSection={selectControlSection}/>}
     {['operations','accounts','claims','coupons','rates','reports','audit'].includes(controlSection)&&<ControlWorkspace key={controlSection} section={controlSection}
      api={api} restaurants={adminRestaurants} offline={offline} busy={busy} run={run} money={price} errorLabel={errorLabel} setSection={selectControlSection}/>}
+    {controlSection==='appReports'&&<AppFailureQueue api={api} offline={offline}/>}
     {controlSection==='security'&&<section className="dvl-panel dvl-stack">
      <h2>Mi acceso</h2><div className="dvl-admin-identity"><span className="dvl-admin-avatar"><ShieldCheck size={23}/></span><div><strong>{session.user.displayName}</strong><small>Administrador global</small></div></div>
      <p className="dvl-muted">Administrá tu sesión y tus preferencias de acceso.</p>
@@ -946,14 +990,14 @@ export default function LiveApp({CustomerHome}){
      <Action kind="secondary" disabled={busy||offline} onClick={()=>logout()}><LogOut size={17}/> Cerrar sesión</Action>
      <a className="dvl-action secondary" href="/">Ir a Dvolada</a>
     </section>}
-    {controlSection==='restaurantApplications'&&<RestaurantApplicationQueue api={api}/>}
+    {controlSection==='restaurantApplications'&&<RestaurantApplicationQueue api={api} mayActivate={mayActivateRestaurant} offline={offline}/>}
     {controlSection==='owners'&&<section className="dvl-panel dvl-stack"><h2>Invitar propietario</h2>
       <p className="dvl-muted">Seleccioná el restaurante y generá una invitación privada para su propietario.</p>
       <label>Restaurante<select value={adminSelectedId} onChange={e=>setAdminSelectedId(e.target.value)}>
-       <option value="">Seleccionar</option>{adminRestaurants.filter(r=>r.plan!=='LOCAL').map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-     {(session.user.privilegedPasskey||session.user.googleAdmin)&&selectedAdminBusiness&&selectedAdminBusiness.plan!=='LOCAL'&&<OwnerInvitation key={adminSelectedId}
-      restaurantId={adminSelectedId} disabled={busy||offline}
-      invite={(id,body)=>run(()=>api.adminInviteOwner(id,body,newKey()),{refresh:false})}/>}
+       <option value="">Seleccionar</option>{adminRestaurants.filter(r=>r.plan!=='LOCAL').map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+       {adminCreatedBusiness?.plan!=='LOCAL'&&adminCreatedBusiness&&!adminRestaurants.some(r=>r.id===adminCreatedBusiness.id)&&<option value={adminCreatedBusiness.id}>{adminCreatedBusiness.name}</option>}</select></label>
+     {mayActivateRestaurant&&selectedAdminBusiness&&selectedAdminBusiness.plan!=='LOCAL'&&<RestaurantActivationForm key={adminSelectedId}
+      restaurantId={adminSelectedId} disabled={busy||offline} api={api}/>}
     </section>}
     {controlSection==='finance'&&<FinanceSummary api={api} money={price} offline={offline}/>}
     {controlSection==='courierDirectory'&&<CourierDirectory api={api} money={price} run={run} busy={busy} offline={offline} errorLabel={errorLabel} setSection={selectControlSection}/>}
@@ -985,7 +1029,7 @@ export default function LiveApp({CustomerHome}){
          <option value="ONLINE">Dvolada Cloud</option><option value="LOCAL">Dvolada Local</option><option value="PLUS">Dvolada Plus</option></select></label>
         <Action disabled={busy||offline||newRestaurantName.trim().length<2}
          onClick={async()=>{const result=await action(()=>api.adminCreateRestaurant({name:newRestaurantName,plan:newRestaurantPlan}));
-          if(result){setAdminSelectedId(result.restaurant.id);setAdminFee('');setNewRestaurantName('');setAdminCreateOpen(false);setAdminBusinessSearch('')}}}>Crear negocio</Action>
+          if(result){setAdminCreatedBusiness({...result.restaurant,subscription_status:result.restaurant.subscriptionStatus,online_state:result.restaurant.onlineState});setAdminSelectedId(result.restaurant.id);setAdminFee('');setNewRestaurantName('');setAdminCreateOpen(false);setAdminBusinessSearch('')}}}>Crear negocio</Action>
        </div></div>}
       <label className="dvl-admin-search">Buscar negocio<input type="search" value={adminBusinessSearch} onChange={e=>setAdminBusinessSearch(e.target.value)} placeholder="Nombre del restaurante"/></label>
       <div className="dvl-admin-business-list">{adminRestaurants.filter(r=>r.name.toLowerCase().includes(adminBusinessSearch.trim().toLowerCase())).map(r=>
@@ -1002,9 +1046,14 @@ export default function LiveApp({CustomerHome}){
       <div className="dvl-inline dvl-control-actions">
        {selectedAdminBusiness.subscription_status!=='active'?<Action disabled={busy||offline} onClick={()=>action(()=>api.adminUpdateRestaurant(selectedAdminBusiness.id,{subscriptionStatus:'active'}))}>Activar suscripción</Action>:
         <Action kind="secondary" disabled={busy||offline} onClick={()=>{if(window.confirm('¿Suspender la suscripción de '+selectedAdminBusiness.name+'?'))action(()=>api.adminUpdateRestaurant(selectedAdminBusiness.id,{subscriptionStatus:'inactive'}))}}>Suspender</Action>}
-       {selectedAdminBusiness.plan!=='LOCAL'&&<Action kind="secondary" onClick={()=>selectControlSection('owners')}>Invitar propietario</Action>}
+       {mayActivateRestaurant&&selectedAdminBusiness.plan!=='LOCAL'&&<Action kind="secondary" onClick={()=>selectControlSection('owners')}>Invitar propietario</Action>}
        <Action kind="secondary" onClick={()=>selectControlSection('staff')}>Personal</Action>
       </div>
+      {mayActivateRestaurant&&selectedAdminBusiness.plan!=='LOCAL'&&<details className="dvl-panel dvl-admin-details" open={adminCreatedBusiness?.id===selectedAdminBusiness.id||undefined}>
+       <summary>Activar cuenta del propietario</summary>
+       <p className="dvl-muted">Generá un código para que el propietario ingrese en Dvolada Restaurantes con su correo.</p>
+       <RestaurantActivationForm key={selectedAdminBusiness.id} restaurantId={selectedAdminBusiness.id} disabled={busy||offline} api={api}/>
+      </details>}
       <RestaurantContract key={selectedAdminBusiness.id} restaurant={selectedAdminBusiness} api={api} run={run} busy={busy} offline={offline} money={price} errorLabel={errorLabel} onSaved={()=>load(scope,selectedRestaurantId)}/>
       <details className="dvl-admin-details"><summary>Tarifa de envío</summary>
        <div className="dvl-grid dvl-editor">

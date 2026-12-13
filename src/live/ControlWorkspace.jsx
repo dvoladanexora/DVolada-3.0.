@@ -1,3 +1,5 @@
+import {visiblePoll} from './request-budget.js';
+import {courierIncidentReasons} from '../courier-incident-reasons.js';
 import React,{useEffect,useState} from 'react';
 import {CourierBilling} from './CourierCommercial.jsx';
 import {LayoutDashboard,Store,Package,Users,Wallet,Tag,ShieldCheck,MoreHorizontal,ChevronRight,Bike,Clock,CheckCircle2,DoorOpen,Plus,UserPlus,Megaphone,ChartNoAxesCombined,Settings,AlertTriangle} from 'lucide-react';
@@ -47,7 +49,7 @@ const endpoints={operations:'orders',accounts:'accounts',claims:'claims',coupons
 
 // One navigation model, shared across the desktop sidebar and mobile bar.
 const controlGroups=[
- {id:'summary',label:'Inicio',icon:LayoutDashboard,sections:[['summary','Vista general'],['operations','Pedidos'],['claims','Reclamos']]},
+ {id:'summary',label:'Inicio',icon:LayoutDashboard,sections:[['summary','Vista general'],['operations','Pedidos'],['claims','Reclamos'],['appReports','Fallos de apps']]},
  {id:'business',label:'Afiliados',icon:Store,sections:[['business','Restaurantes'],['restaurantApplications','Solicitudes'],['owners','Propietarios'],['staff','Personal']]},
  {id:'couriers',label:'Repartidores',icon:Bike,sections:[['courierDirectory','Directorio'],['couriers','Solicitudes']]},
  {id:'advertising',label:'Publicidad',icon:Megaphone,sections:[['advertising','Spots'],['coupons','Cupones'],['flash','Flash y regalos']]},
@@ -148,9 +150,9 @@ export function ControlWorkspace({section,api,restaurants,offline,busy,run,money
    try{const result=await api.control(queries(endpoint,filters));if(active){setData(result);setError('')}}
    catch(err){if(active)setError(errorLabel(err))}
   }
-  loading();
-  const timer=section==='operations'?setInterval(loading,15000):null;
-  return()=>{active=false;if(timer)clearInterval(timer)};
+  const stop=section==='operations'?visiblePoll({task:loading,delay:()=>15000}):null;
+  if(!stop)loading();
+  return()=>{active=false;stop?.()};
  },[api,endpoint,filters,offline,section,errorLabel]);
  async function get(path,params){
   const result=await run(()=>api.control(queries(path,params)),{refresh:false});
@@ -223,6 +225,16 @@ export function ControlWorkspace({section,api,restaurants,offline,busy,run,money
       <option value="">Elegí un responsable</option>{data.assignees.map(person=><option key={person.id} value={person.id}>{person.display_name}</option>)}</select></label>
      <label>Estado<select name="status"><option value="review">En atención</option><option value="resolved">Resuelto</option></select></label>
      <label>Resolución al cerrar<textarea name="resolution" rows={2} maxLength={800}/></label>
+    </Form>}
+   </details>)}
+   <h3>Reportes de repartidores</h3>
+   {data?.courierIncidents?.length===0&&<p>No hay reportes para estos filtros.</p>}
+   {data?.courierIncidents?.map(incident=><details key={incident.id}>
+    <summary>{incident.order_number} · {courierIncidentReasons[incident.reason]} · {incident.status==='resolved'?'Resuelto':'Recibido'}</summary>
+    <p>{incident.restaurant_name} · Repartidor: {incident.courier_name}</p>
+    {incident.resolution&&<p>{incident.resolution}</p>}
+    {incident.status==='open'&&<Form label="Resolver reporte" disabled={disabled} action={values=>save('courier-incidents/'+incident.id,values,'PATCH')}>
+     <label>Resolución<textarea name="resolution" rows={2} minLength={8} maxLength={800} required/></label>
     </Form>}
    </details>)}
   </>}

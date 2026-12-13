@@ -10,7 +10,7 @@ export function validateApiOrigin(value){
   parsed.pathname!==''||parsed.search||parsed.hash)throw Error('La API requiere una dirección HTTPS segura');
  return parsed.origin;
 }
-export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null,controlAccess=false,fetchImpl=fetch}){
+export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null,controlAccess=false,restaurantAccess=false,fetchImpl=fetch}){
  const origin=validateApiOrigin(baseUrl);
  if(typeof getSessionToken!=='function')throw Error('Session provider required');
  async function request(path,{method='GET',body,auth=true,cookie=false,restaurantId,key,signal}={}){
@@ -20,6 +20,7 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   const headers={Accept:'application/json'};
   if(body!==undefined)headers['Content-Type']='application/json';
   if(controlAccess&&auth)headers['X-Dvolada-Admin']='1';
+  if(restaurantAccess)headers['X-Dvolada-Restaurant']='1';
   if(token&&!controlAccess)headers.Authorization='Bearer '+token;
   if(account)headers['X-Client-Account']=account;
   if(restaurantId)headers['X-Restaurant-ID']=restaurantId;
@@ -35,10 +36,17 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
  }
  const s=id=>encodeURIComponent(id);
  return {
+  submitAppReport:(role,body,key,restaurantId)=>{
+   if(!['customer','restaurant','courier'].includes(role))throw Error('Aplicación inválida');
+   return request('/api/v1/'+role+'/app-reports',{method:'POST',body,key,restaurantId});
+  },
+  appReports:filters=>request('/api/v1/admin/control/app-reports?'+new URLSearchParams(filters)),
+  updateAppReport:(id,body)=>request('/api/v1/admin/control/app-reports/'+s(id),{method:'PATCH',body}),
   submitRestaurantApplication:(body,key)=>request('/api/v1/restaurant-applications',{auth:false,method:'POST',body,key}),
   applicationCounts:()=>request('/api/v1/admin/application-counts'),
   restaurantApplications:(after='')=>request('/api/v1/admin/restaurant-applications?'+new URLSearchParams({after})),
   decideRestaurantApplication:(id,body)=>request('/api/v1/admin/restaurant-applications/'+s(id),{method:'PATCH',body}),
+  adminRestaurantActivation:(body,key)=>request('/api/v1/admin/restaurant-activation',{method:'POST',body,key}),
   financeSummary:period=>request('/api/v1/admin/control/finance'+(period?'?'+new URLSearchParams(period):'')),
   health:()=>request('/health',{auth:false}),
   controlChallenge:()=>request('/api/v1/auth/control/challenge',{auth:false,method:'POST',body:{}}),
@@ -60,6 +68,10 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   exchange:(idToken,deviceLabel)=>request('/api/v1/auth/exchange',{auth:false,method:'POST',body:{idToken,deviceLabel}}),
   me:(cookie=false)=>request('/api/v1/auth/me',{cookie}),
   clientAccess:()=>request('/api/v1/auth/client/config',{auth:false}),
+  restaurantPassword:(mode,body)=>{
+   if(!restaurantAccess||!['login','activate'].includes(mode))throw Error('Acceso de restaurante inválido');
+   return request('/api/v1/auth/restaurant/password/'+mode,{auth:false,method:'POST',body});
+  },
   clientPassword:(mode,body)=>request('/api/v1/auth/client/password/'+s(mode),{auth:false,method:'POST',body}),
   customerGoogleChallenge:()=>request('/api/v1/auth/client/google/challenge',{auth:false,method:'POST',body:{}}),
   customerGoogleLogin:credential=>request('/api/v1/auth/client/google/login',{auth:false,method:'POST',body:{credential}}),
@@ -90,6 +102,7 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   restaurantTransfers:restaurantId=>request('/api/v1/restaurant/transfers',{restaurantId}),
   reviewTransfer:(restaurantId,id,body)=>request('/api/v1/restaurant/transfers/'+s(id),{restaurantId,method:'PATCH',body}),
   customerOrder:id=>request('/api/v1/customer/orders/'+s(id)),
+  customerDeliveryPin:(id,signal)=>request('/api/v1/customer/orders/'+s(id)+'/pin',{signal}),
   coupon:(restaurantId,coupon)=>request('/api/v1/customer/coupon',{method:'POST',body:{restaurantId,coupon}}),
   createOrder:(body,key)=>request('/api/v1/customer/orders',{method:'POST',body,key}),
   checkoutStatus:key=>request('/api/v1/customer/orders/checkout',{key}),
@@ -132,6 +145,8 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
     {method:'PATCH',restaurantId,body:{state}}),
   restaurantStatus:(restaurantId,order,status,key)=>request('/api/v1/restaurant/orders/'+s(order.id)+'/status',
    {restaurantId,method:'PATCH',key,body:{expectedVersion:order.version,status}}),
+  assignAvailableCourier:(restaurantId,order,key)=>request('/api/v1/restaurant/orders/'+s(order.id)+'/assign-available',
+   {restaurantId,method:'PATCH',key,body:{expectedVersion:order.version}}),
   assignCourier:(restaurantId,order,courierId,key)=>request('/api/v1/restaurant/orders/'+s(order.id)+'/assign',
    {restaurantId,method:'PATCH',key,body:{courierId,expectedVersion:order.version}}),
   courierAvailability:available=>request('/api/v1/courier/availability',{method:'PATCH',body:{available}}),
@@ -141,8 +156,12 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   rejectCourierApplication:(userId,createdAt)=>request('/api/v1/admin/courier-applications/reject',{method:'POST',body:{userId,createdAt}}),
   courierApplications:(after='')=>request('/api/v1/admin/courier-applications?'+new URLSearchParams({after})),
   courierOrders:()=>request('/api/v1/courier/orders'),
+  customerOrderLocation:(id,signal)=>request('/api/v1/customer/orders/'+s(id)+'/location',{signal}),
+  shareCourierLocation:(id,body)=>request('/api/v1/courier/orders/'+s(id)+'/location',{method:'POST',body}),
+  stopCourierLocation:id=>request('/api/v1/courier/orders/'+s(id)+'/location',{method:'DELETE'}),
   takeCourierOrder:(order,key)=>request('/api/v1/courier/orders/'+s(order.id)+'/take',
    {method:'POST',key,body:{expectedVersion:order.version}}),
+  courierReportIncident:(id,reason)=>request('/api/v1/courier/orders/'+s(id)+'/incident',{method:'POST',body:{reason}}),
   courierOffer:(order,action,key)=>request('/api/v1/courier/orders/'+s(order.id)+'/offer',
    {method:'POST',key,body:{action,expectedVersion:order.version}}),
   courierStatus:(order,status,key)=>request('/api/v1/courier/orders/'+s(order.id)+'/status',

@@ -1,0 +1,76 @@
+.dv32.dv-welcome-mode.dv-restaurant-welcome {
+ --ink:#fff8ef; --muted:#ded4cb; --line:#ffca974d; --surface:#252230; --bg:#13121b;
+ --accent:#ff914d; background:#13121b!important;color:var(--ink);
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .welcome-screen{
+ min-height:100svh;background:radial-gradient(ellipse at 91% 5%,#733a2e 0%,transparent 59%),linear-gradient(150deg,#262336,#151520 79%)!important;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .welcome-showcase{
+ background:radial-gradient(ellipse at 75% 13%,#b65d339c 0%,transparent 58%),linear-gradient(142deg,#10203b,#19243a 73%,#492b2c);
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .welcome-panel{
+ align-items:stretch;justify-content:center;background:transparent!important;min-width:0;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-logo{
+ display:block;width:min(100%,300px);max-height:none;height:auto;margin:0 auto 5px;object-position:center;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-title{
+ display:block!important;font-size:clamp(28px,4vw,44px);line-height:1.1;text-align:center;margin:0;letter-spacing:-.04em;color:var(--ink);
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-subtitle{
+ display:block!important;text-align:center;margin:0 0 12px;color:var(--muted);
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome :is(.welcome-actions,.dv-restaurant-welcome-form){
+ width:100%;max-width:420px;margin:0 auto;min-width:0;display:grid;gap:11px;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome :is(.welcome-actions,.dv-restaurant-welcome-form) button.wide{
+ width:100%;min-height:48px;justify-content:center;gap:8px;white-space:normal;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome :is(.welcome-actions,.dv-restaurant-welcome-form) .primary{
+ color:#21100b;background:#ff914d;border:1px solid #ffad71;font-weight:750;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome :is(.welcome-actions,.dv-restaurant-welcome-form) .secondary{
+ color:var(--ink);background:#30263370;border:1px solid #ffca9770;font-weight:660;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome :is(button,input,select,textarea):focus-visible{
+ outline:2px solid #ffb87f;outline-offset:2px;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-form h2{
+ font-size:24px;line-height:1.1;margin:0;color:var(--ink);
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-form :is(.dvl-login,.affiliate-form){
+ display:grid;gap:11px;margin:0;width:100%;text-align:start;min-width:0;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-form .affiliate-form{
+ padding:14px;background:#2a2334;border-color:var(--line);box-shadow:none;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-form :is(label,form p){
+ color:var(--ink);overflow-wrap:anywhere;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-form label{
+ display:grid;gap:4px;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-form :is(input,textarea,select){
+ background:#191824;color:var(--ink);border-color:var(--line);min-width:0;width:100%;min-height:44px;color-scheme:dark;font-size:16px;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-form button:disabled{opacity:.65;cursor:not-allowed}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-powered{
+ display:flex;justify-content:center;margin-top:12px;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-powered img{
+ display:block;width:150px;height:auto;object-fit:contain;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome .dv-restaurant-welcome-note{
+ display:block!important;text-align:center;margin:0;color:var(--muted);font-size:14px;
+}
+.dv-restaurant-welcome-error{color:#ffc0ab}.dv-restaurant-welcome-success{color:#b7f2d0}
+@media(max-width:900px){
+ .dv32.dv-welcome-mode.dv-restaurant-welcome .welcome-panel{
+  max-width:480px;padding:35px 23px 34px!important;
+ }
+ .dv32.dv-welcome-mode.dv-restaurant-welcome:has(.dv-restaurant-welcome-form) .welcome-panel{
+  justify-content:flex-start!important;
+ }
+}
+
+.dv-restaurant-offer{margin:0 0 .75rem;text-align:left}.dv-restaurant-offer summary{cursor:pointer;line-height:1.5}.dv-restaurant-offer a{color:inherit;text-decoration:underline;text-underline-offset:.18em}.dv-restaurant-offer li{margin:.35rem 0}

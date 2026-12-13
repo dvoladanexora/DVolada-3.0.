@@ -1,3 +1,4 @@
+import { appAt } from './dvolada-apps.js';
 import React,{useState} from 'react';
 import {ArrowRight,Check,Copy,Download,ExternalLink,Link2,MessageCircle,Nfc, QrCode,Share2, Smartphone, X} from 'lucide-react';
 import './share-install-hub.css';
@@ -17,7 +18,8 @@ export const getDvoladaInvitationText=url=>[
 
 export default function ShareInstallHub({initialTab='share',canInstall=false,onInstall}){
  const [tab,setTab]=useState(initialTab),[copied,setCopied]=useState(false),[notice,setNotice]=useState(''),[qrFailed,setQrFailed]=useState(false),[device,setDevice]=useState(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'ios':'android'),[nfcBusy,setNfcBusy]=useState(false);
- const url=getPublicDvoladaLink(window.location.origin,import.meta.env.BASE_URL);
+ const audienceApp=appAt(window.location.pathname);
+ const url=getPublicDvoladaLink(window.location.origin,audienceApp?.audience==='customer'?audienceApp.path:import.meta.env.BASE_URL);
  const inviteText=getDvoladaInvitationText(url);
  const qr='https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&data='+encodeURIComponent(url);
  const installed=window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true;

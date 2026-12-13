@@ -1,3 +1,4 @@
+import {canonicalRestaurantEmail} from './restaurant-email-access.js';
 import {ApiError,hmacHex,idempotencyKey,readJson,requireKeys,requireRole,requireText,requireUuid,respond} from './security.js';
 
 export async function submitRestaurantApplication(req,env){
@@ -6,8 +7,8 @@ export async function submitRestaurantApplication(req,env){
  requireKeys(body,['business','owner','phone','email','location','type','plan','notes']);
  const business=requireText(body.business,2,120,'business'),owner=requireText(body.owner,2,80,'owner');
  const location=requireText(body.location,3,180,'location'),type=requireText(body.type,2,60,'type');
- const email=requireText(body.email,5,180,'email').toLowerCase(),notes=requireText(body.notes??'',0,400,'notes');
- if(!/^\+504[0-9]{8}$/.test(body.phone)||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||
+ const email=canonicalRestaurantEmail(body.email),notes=requireText(body.notes??'',0,400,'notes');
+ if(!/^\+504[0-9]{8}$/.test(body.phone)||
   !['ONLINE','LOCAL','PLUS'].includes(body.plan))throw new ApiError(400,'INVALID_INPUT');
  const id=idempotencyKey(req),ip=req.headers.get('cf-connecting-ip')||'unknown';
  const bucket=Math.floor(Date.now()/600000);
@@ -26,8 +27,9 @@ export async function manageRestaurantApplications(req,env,actor,id){
  if(req.method==='GET'&&!id){
   const after=new URL(req.url).searchParams.get('after')||'';
   if(after)requireUuid(after);
-  const {results}=await env.DB.prepare(`SELECT * FROM restaurant_applications
-   WHERE status='pending' AND (?='' OR id>?) ORDER BY id LIMIT 51`).bind(after,after).all();
+  const {results}=await env.DB.prepare(`SELECT a.* FROM restaurant_applications a
+   JOIN restaurant_application_email_claims c ON c.application_id=a.id
+   WHERE a.status='pending' AND (?='' OR a.id>?) ORDER BY a.id LIMIT 51`).bind(after,after).all();
   const applications=results.slice(0,50);
   return respond(req,env,200,{applications,next:results.length>50?applications.at(-1).id:null});
  }

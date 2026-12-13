@@ -1,0 +1,6 @@
+.dv-customer-pin-dialog{width:min(100% - 32px,410px);max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;border:1px solid var(--line,#ccc);border-radius:18px;padding:20px;background:var(--surface,#fff);color:var(--ink,#1f241e);box-shadow:0 14px 60px #0004}
+.dv-customer-pin-dialog::backdrop{background:#151510a6}
+.dv-customer-pin-dialog h2{margin:0 0 8px;font-size:1.35rem}
+.dv-customer-pin-dialog p{margin:8px 0}
+.dv-customer-pin-dialog .dv-customer-pin-number{padding:12px 4px;border-radius:10px;border:1px solid var(--line,#ccc);text-align:center;font:700 clamp(1.65rem,6vw,2.5rem)/1.25 ui-monospace,monospace;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+.dv-customer-pin-dialog .dvl-action{display:block;min-height:44px;width:100%;margin-top:14px}

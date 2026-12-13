@@ -1,3 +1,4 @@
+import {visiblePoll} from './request-budget.js';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Grip,MessageCircle,Minus,X} from 'lucide-react';
 
@@ -19,8 +20,8 @@ function Chat({api,order,channel,offline,onSessionError,counterpart,collapsed,on
     setNewCount(seen.current===null?0:result.messages.filter(message=>!message.mine&&message.id>seen.current).length);
    }catch(error){if(active&&!onSessionError(error))setError('No se pudo actualizar la conversación.')}
   }
-  load();const timer=setInterval(load,15000);
-  return()=>{active=false;clearInterval(timer)};
+  const stop=visiblePoll({task:load,delay:()=>collapsed?30000:10000});
+  return()=>{active=false;stop()};
  },[api,order.id,channel,offline,collapsed,onSessionError]);
  async function send(event){
   event.preventDefault();

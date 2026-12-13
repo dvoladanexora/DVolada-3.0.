@@ -1,3 +1,4 @@
+import {visiblePoll} from './request-budget.js';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ShoppingBag,Search,MapPin,Phone,Store,WifiOff,ShieldCheck,Bell,BellOff,ArrowRight,ChevronRight,Sun,Moon,LogIn,Bike,X} from 'lucide-react';
 import {isDvoladaPushConfigured,enableDvoladaPush,disableDvoladaPush} from './onesignal-push.js';
@@ -55,11 +56,12 @@ export default function OpenAccessApp(){
   let active=true;
   if(!api){setMessage('Conexión del catálogo pendiente. El servidor todavía no está disponible para compras.');return}
   if(offline)return;
-  const refresh=()=>api.publicFlash().then(data=>{if(active)setFlashOffers(data.campaigns)}).catch(()=>{});
-  refresh();const timer=setInterval(refresh,30000);
+  let flashEnabled=true;
+  const refresh=()=>api.publicFlash().then(data=>{if(active){flashEnabled=data.enabled!==false;setFlashOffers(data.campaigns)}}).catch(()=>{});
+  const stop=visiblePoll({task:refresh,delay:()=>flashEnabled?30000:0});
   api.restaurants().then(r=>{if(active){setRestaurants(r.restaurants||[]);setMessage('')}})
    .catch(()=>{if(active)setMessage('No se pudo obtener el catálogo del servidor. Probá nuevamente más tarde.')});
-  return()=>{active=false;clearInterval(timer)};
+  return()=>{active=false;stop()};
  },[api,offline]);
  async function togglePush(){
   if(pushStatus==='busy')return;

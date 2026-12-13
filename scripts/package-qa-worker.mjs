@@ -3,6 +3,7 @@ import { extname } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import sharp from 'sharp';
 import { build } from 'esbuild';
+import { CUSTOMER_ACCOUNT, DVOLADA_APPS } from '../src/dvolada-apps.js';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -16,6 +17,8 @@ const types = {
 const assets = {};
 const files = [
   'index.html', 'sw.js', 'version.json', 'manifest-live.webmanifest',
+  CUSTOMER_ACCOUNT.slice(1)+'index.html',
+  ...DVOLADA_APPS.flatMap(a=>['index.html','sw.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(f=>a.path.slice(1)+f)),
   'push/onesignal/OneSignalSDKWorker.js',
   'icon-clean-192.png', 'icon-clean-512.png', 'logo.png',
   'dvolada-slide-white.svg', 'dvolada-d-symbol.svg', 'dvolada-flash-dark.svg', 'dvolada-flash-light.svg',

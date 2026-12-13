@@ -1333,7 +1333,7 @@ body:has(.modal-backdrop) .mobile-nav.dv-compact-nav{visibility:hidden!important
 .dv32 .dv-welcome-portal-glass h2{font-size:23px;line-height:1.16;margin:12px 36px 8px 0}
 .dv32 .dv-welcome-portal-glass p{color:var(--muted);font-size:14px;margin:0 0 20px}
 .dv32 .dv-welcome-portal-close{position:absolute;right:15px;top:15px;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.dv32 .dv-welcome-portal-option{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:15px 12px;margin-top:9px;min-height:75px;border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--surface) 82%,transparent);color:var(--ink)}
+.dv32 .dv-welcome-portal-option{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:15px 12px;margin-top:9px;min-height:75px;border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--surface) 82%,transparent);color:var(--ink);text-decoration:none}
 .dv32 .dv-welcome-portal-option:hover{border-color:var(--accent)}
 .dv32 .dv-welcome-portal-option span{flex:1;display:grid;gap:4px;min-width:0}
 .dv32 .dv-welcome-portal-option strong{font-size:15px}

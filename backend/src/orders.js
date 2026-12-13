@@ -20,7 +20,7 @@ const courierMoves={
 const dataOrder=`SELECT id,restaurant_id,customer_id,courier_id,order_number,delivery_method,
  delivery_address,customer_note,status,version,courier_response,courier_offer_expires_at,subtotal_minor,delivery_fee_minor,total_minor,discount_minor,flash_gift_name,pin_attempts,
  created_at,updated_at FROM online_orders`;
-const briefOrder=`SELECT id,restaurant_id,courier_id,order_number,delivery_method,status,version,courier_response,courier_offer_expires_at,
+const briefOrder=`SELECT id,restaurant_id,customer_id,courier_id,order_number,delivery_method,status,version,courier_response,courier_offer_expires_at,
  subtotal_minor,delivery_fee_minor,total_minor,discount_minor,flash_gift_name,created_at,updated_at FROM online_orders`;
 function orderDto(order,{includeAddress=false}={}){
  if(!order)return null;
@@ -431,11 +431,11 @@ export async function customerCreate(req,env,actor){
 }
 export async function customerOrders(env,actor){
  requireRole(actor,'customer');
- const {results=[]}=await env.DB.prepare(`${dataOrder} WHERE customer_id=? ORDER BY created_at DESC,id DESC LIMIT 30`)
-  .bind(actor.userId).all();
- const ratings=await env.DB.prepare('SELECT order_id,stars FROM courier_ratings WHERE customer_id=? ORDER BY created_at DESC LIMIT 100').bind(actor.userId).all();
- const byOrder=new Map((ratings.results||[]).map(x=>[x.order_id,x.stars]));
- return {orders:results.map(x=>({...orderDto(x),courierRating:byOrder.get(x.id)||null}))};
+ const {results=[]}=await env.DB.prepare(`SELECT recent.*,
+  (SELECT cr.stars FROM courier_ratings cr WHERE cr.order_id=recent.id AND cr.customer_id=recent.customer_id) AS courier_rating
+  FROM (${briefOrder} WHERE customer_id=? ORDER BY created_at DESC,id DESC LIMIT 30) recent
+  ORDER BY recent.created_at DESC,recent.id DESC`).bind(actor.userId).all();
+ return {orders:results.map(x=>({...orderDto(x),courierRating:x.courier_rating??null}))};
 }
 export async function customerCheckoutStatus(req,env,actor){
  requireRole(actor,'customer');
@@ -456,6 +456,14 @@ export async function customerOrder(env,actor,orderId){
  return {order:{...orderDto(order,{includeAddress:true}),items:results},
   deliveryPin:order.delivery_method==='delivery'&&!CLOSED.includes(order.status)
     ?await deliveryPin(env.PIN_SECRET,order.id):null};
+}
+export async function customerDeliveryPin(env,actor,orderId){
+ requireRole(actor,'customer');
+ const id=requireUuid(orderId);
+ const row=await env.DB.prepare('SELECT delivery_method,status FROM online_orders WHERE id=? AND customer_id=?')
+  .bind(id,actor.userId).first();
+ if(!row)throw new ApiError(404,'ORDER_NOT_FOUND');
+ return {deliveryPin:row.delivery_method==='delivery'&&!CLOSED.includes(row.status)?await deliveryPin(env.PIN_SECRET,id):null};
 }
 export async function customerCancel(req,env,actor,orderId){
  requireRole(actor,'customer');

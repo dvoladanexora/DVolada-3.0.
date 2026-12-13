@@ -1,0 +1,19 @@
+.dvl-app .dvl-courier-incident-options {
+ border:1px solid var(--line,#ddd);
+ border-radius:11px;
+ margin:0;
+ min-width:0;
+ padding:10px 12px;
+}
+.dvl-app .dvl-courier-incident-options label {
+ display:flex;
+ min-height:36px;
+ align-items:center;
+ gap:10px;
+}
+.dvl-app .dvl-courier-incident-options label input[type=radio] {
+ width:18px;
+ height:18px;
+ flex:none;
+ accent-color:var(--accent,#f66c32);
+}

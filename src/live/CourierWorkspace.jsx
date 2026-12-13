@@ -1,4 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
+import CourierIncident from './CourierIncident.jsx';
+import CourierPinDialog from './CourierPinDialog.jsx';
+import {CourierLocation,duringRoute} from './DeliveryTracking.jsx';
 
 const labels={Listo:'Confirmar recogida',Recogido:'Salir a entregar','En camino':'Confirmar llegada'};
 const next={Listo:'Recogido',Recogido:'En camino','En camino':'En ubicación'};
@@ -94,8 +97,7 @@ export function CourierApplications({api,run,busy,offline,errorLabel}){
  </section>;
 }
 
-function CourierOrder({order,api,busy,offline,profile,action,openChat}){
- const [pin,setPin]=useState('');
+function CourierOrder({order,api,busy,offline,profile,action,openChat,tracking}){
  const retry=useRef(new Map());
  const disabled=busy||offline;
  const accepted=order.courierResponse==='accepted';
@@ -107,12 +109,12 @@ function CourierOrder({order,api,busy,offline,profile,action,openChat}){
   retry.current.set(name,{key,version:order.version});
   let problem;
   const result=await action(async()=>{try{return await invoke(key)}catch(error){problem=error;throw error}});
-  if(result||problem?.status>0)retry.current.delete(name);
-  if(result&&name==='pin')setPin('');
+  if(result||(problem?.status>0&&(name!=='pin'||problem.status<500)))retry.current.delete(name);
+  return {result,problem};
  }
- return <article className="dvl-panel dvl-stack">
-  <div className="dvl-row"><strong>{order.orderNumber}</strong><span>{order.status}</span></div>
-  <span>{order.restaurantName}</span>
+ const stage=['Recogido','En camino'].includes(order.status)?1:order.status==='En ubicación'?2:0;
+ return <article className="dvl-panel dvl-stack dv-courier-ticket">
+  <header className="dvl-row"><div><small>Pedido {order.orderNumber}</small><h3>{order.restaurantName}</h3></div><strong>{order.status}</strong></header>
   {!accepted?<><p>La ubicación de recogida y la dirección de entrega se muestran después de aceptar.</p>
    <small>Oferta vigente hasta {date(order.offerExpiresAt)}</small>
    <div className="dvl-inline">
@@ -120,6 +122,19 @@ function CourierOrder({order,api,busy,offline,profile,action,openChat}){
     <Button secondary disabled={disabled} onClick={()=>mutate('reject',key=>api.courierOffer(order,'reject',key))}>Rechazar</Button>
    </div>
   </>:<>
+   <ol className="dv-courier-steps" aria-label="Progreso de la entrega">
+    {['Recogida','En ruta','Entrega'].map((text,i)=><li key={text} aria-current={stage===i?'step':undefined}>{text}</li>)}
+   </ol>
+   <p className="dv-courier-stop"><strong>{stage===0?'Recogida: ':'Entrega: '}</strong>{stage===0?(order.pickupAddress||'Confirmá con el restaurante.'):(order.deliveryAddress||'Confirmá con el cliente.')}</p>
+   {next[order.status]&&<Button disabled={disabled} onClick={()=>mutate(order.status,key=>api.courierStatus(order,next[order.status],key))}>
+    {labels[order.status]}
+   </Button>}
+   {order.status==='En ubicación'&&<CourierPinDialog orderNumber={order.orderNumber} busy={busy} offline={offline}
+    onPinEdit={()=>retry.current.delete('pin')} submitPin={pin=>mutate('pin',key=>api.courierDeliver(order,pin,key))}/>}
+   {stage===0&&pickup&&!offline&&<a className="dvl-action secondary" href={mapUrl(pickup)} target="_blank" rel="noopener noreferrer">Mapa de recogida</a>}
+   {stage!==0&&order.deliveryAddress&&!offline&&<a className="dvl-action secondary" href={mapUrl(order.deliveryAddress)} target="_blank" rel="noopener noreferrer">Navegar a la entrega</a>}
+   {tracking&&duringRoute(order)&&<CourierLocation api={api} orderId={order.id} offline={offline}/>}
+   <details><summary>Direcciones y contacto</summary>
    <div className="dvl-stack">
     <span>Recogida · {order.pickupAddress||'Consultá la ubicación con el restaurante'}</span>
     <span>Entrega · {order.deliveryAddress||'Consultá la dirección con el cliente'}</span>
@@ -131,17 +146,8 @@ function CourierOrder({order,api,busy,offline,profile,action,openChat}){
     <Button secondary disabled={offline} onClick={()=>openChat(order,'courier')}>Chat con cliente</Button>
     <Button secondary disabled={offline} onClick={()=>openChat(order,'dispatch')}>Chat con restaurante</Button>
    </div>
-   {next[order.status]&&<Button disabled={disabled} onClick={()=>mutate(order.status,key=>api.courierStatus(order,next[order.status],key))}>
-    {labels[order.status]}
-   </Button>}
-   {order.status==='En ubicación'&&<form className="dvl-stack" onSubmit={event=>{
-    event.preventDefault();
-    if(!disabled&&pin.length===6)mutate('pin',key=>api.courierDeliver(order,pin,key));
-   }}>
-    <label>PIN del cliente<input inputMode="numeric" type="password" autoComplete="off" maxLength={6}
-     value={pin} onChange={event=>{setPin(event.target.value.replace(/\D/g,'').slice(0,6));retry.current.delete('pin')}}/></label>
-    <button className="dvl-action" disabled={disabled||pin.length!==6}>Confirmar entrega</button>
-   </form>}
+   </details>
+   {['Aceptado','Preparando','Listo','Recogido','En camino','En ubicación'].includes(order.status)&&<CourierIncident {...{order,api,busy,offline}}/>}
   </>}
  </article>;
 }
@@ -188,24 +194,29 @@ function CourierHistory({api,run,busy,offline,money,openChat}){
  </section>;
 }
 
-export function CourierConsole({api,profile,orders,availableOrders=[],busy,offline,action,run,money,openChat,endSession}){
+export function CourierConsole({api,tracking=false,profile,orders,availableOrders=[],busy,offline,action,run,money,openChat,endSession}){
  const [confirm,setConfirm]=useState(false);
  const booked=orders.length;
+ const active=orders.filter(o=>o.courierResponse==='accepted'),offered=orders.filter(o=>o.courierResponse!=='accepted');
  const status=offline?'Sin conexión':!profile?'Consultando disponibilidad…':
   !profile.available?'Desconectado':booked>=profile.capacity?'Ocupado':'Disponible';
- return <div className="dvl-stack">
-  <section className="dvl-panel dvl-stack" id="entregas"><h2>Mis pedidos</h2>
+ return <div className="dvl-stack dv-courier-home">
+  <section className="dvl-panel dvl-stack" aria-label="Disponibilidad">
    <p role="status">{status}{profile&&' · '+booked+' de '+profile.capacity+' espacios ocupados'}</p>
    {profile&&<Button disabled={busy||offline} onClick={()=>action(()=>api.courierAvailability(!profile.available))}>
     {profile.available?'Dejar de recibir ofertas':'Conectarme para recibir ofertas'}
    </Button>}
    <small>Podés completar pedidos ya aceptados aunque dejés de recibir ofertas.</small>
   </section>
-  <div className="dvl-grid">{orders.map(order=><CourierOrder key={order.id} {...{order,api,busy,offline,profile,action,openChat}}/>)}</div>
-  {!orders.length&&<p>Sin pedidos asignados.</p>}
+  {offline&&<p role="status">Conectate para actualizar o confirmar una entrega.</p>}
+  <section className="dvl-stack" id="entregas"><h2>Mis pedidos</h2>
+   <div className="dvl-grid">{active.map(order=><CourierOrder key={order.id} {...{order,api,busy,offline,profile,action,openChat,tracking}}/>)}</div>
+   {!active.length&&<p>Sin entregas en curso.</p>}
+  </section>
   <section className="dvl-panel dvl-stack">
    <h2>Pedidos disponibles</h2>
-   {!offline&&profile?.available&&booked<profile.capacity&&availableOrders.length===0&&<p>No hay pedidos disponibles.</p>}
+   {offered.map(order=><CourierOrder key={order.id} {...{order,api,busy,offline,profile,action,openChat,tracking}}/>)}
+   {!offline&&profile?.available&&booked<profile.capacity&&availableOrders.length===0&&offered.length===0&&<p>No hay pedidos disponibles.</p>}
    {!profile?.available&&<p>Conectate para consultar pedidos disponibles.</p>}
    {profile?.available&&booked>=profile.capacity&&<p>Completá un pedido para liberar espacio.</p>}
    {!offline&&availableOrders.map(order=><div className="dvl-row" key={order.id}>
@@ -214,7 +225,9 @@ export function CourierConsole({api,profile,orders,availableOrders=[],busy,offli
      action(()=>api.takeCourierOrder(order,crypto.randomUUID()))}>Tomar pedido</Button>
    </div>)}
   </section>
-  <CourierHistory {...{api,run,busy,offline,money,openChat}}/>
+  <details className="dvl-panel"><summary>Historial y liquidaciones</summary>
+   <CourierHistory {...{api,run,busy,offline,money,openChat}}/>
+  </details>
   <details className="dvl-panel"><summary>Sesiones de la cuenta</summary>
    {!confirm?<Button secondary disabled={busy||offline} onClick={()=>setConfirm(true)}>Cerrar todas mis sesiones</Button>:
     <div className="dvl-inline">

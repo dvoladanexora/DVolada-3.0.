@@ -1,6 +1,6 @@
 # Tres APK conectadas a Dvolada
 
-Instaladores Android independientes de Cliente, Restaurantes y Repartidores, versión inicial privada 1.0.0. Cada paquete tiene su propio nombre, icono e inicio. Se conectan por HTTPS al servidor de pruebas existente, sin crear Workers ni bases de datos adicionales. No llevan una copia de la app web ni credenciales del servidor dentro del APK; los cambios web publicados se reciben al cargar la página.
+Instaladores Android independientes de Cliente, Restaurantes y Repartidores, versión privada 1.0.1 (versionCode 2). Cada paquete conserva su propio nombre e inicio. Los iconos normal y redondo usan el símbolo naranja original de Dvolada de `public/icon-clean-512.png`, sin los pictogramas genéricos por rol. Se conectan por HTTPS al servidor de pruebas existente, sin crear Workers ni bases de datos adicionales. No llevan una copia de la app web ni credenciales del servidor dentro del APK; los cambios web publicados se reciben al cargar la página.
 
 | Aplicación | Paquete Android | Inicio en el servidor |
 | --- | --- | --- |

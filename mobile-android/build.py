@@ -38,21 +38,19 @@ for app in apps:
     work = out / 'android-build' / app['slug']
     if work.exists():
         shutil.rmtree(work)
-    for directory in ['classes', 'dex', 'res/drawable', 'src']:
+    for directory in ['classes', 'dex', 'res/drawable-nodpi', 'src']:
         (work / directory).mkdir(parents=True, exist_ok=True)
     values = {'NAME': app['name'], 'DESCRIPTION': app['description'], 'COLOR': app['color'], 'START_URL': url}
     source = 'package hn.nexora.dvolada.mobile;\nfinal class AppConfig {\n'
     source += '\n'.join(' static final String ' + key + '=' + json.dumps(value, ensure_ascii=True) + ';' for key, value in values.items())
     (work / 'src/AppConfig.java').write_text(source + '\n}\n')
-    icon = '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="100" android:viewportHeight="100">'
-    icon += '<path android:fillColor="' + app['color'] + '" android:pathData="M0 0h100v100H0z"/>'
-    icon += '<path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="' + app['icon'] + '"/></vector>'
-    (work / 'res/drawable/app_icon.xml').write_text(icon)
-    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="1" android:versionName="1.0.0">
+    # Package the existing original Dvolada mark without redrawing it.
+    shutil.copyfile(root.parent / 'public/icon-clean-512.png', work / 'res/drawable-nodpi/app_icon.png')
+    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="2" android:versionName="1.0.1">
  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent><intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent><package android:name="com.android.chrome"/></queries>
- <application android:label="%s (Pruebas)" android:icon="@drawable/app_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:supportsRtl="true">
+ <application android:label="%s (Pruebas)" android:icon="@drawable/app_icon" android:roundIcon="@drawable/app_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:supportsRtl="true">
   <activity android:name="hn.nexora.dvolada.mobile.MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  </application>
 </manifest>''' % (app['package'], escape(app['name']))
@@ -66,7 +64,7 @@ for app in apps:
         archive.write(work / 'dex/classes.dex', 'classes.dex')
     aligned = work / 'aligned.apk'
     run(tools / 'zipalign', '-f', '-P', '16', '4', unsigned, aligned)
-    apk = out / ('Dvolada-' + app['file'] + '-1.0.0-pruebas.apk')
+    apk = out / ('Dvolada-' + app['file'] + '-1.0.1-pruebas.apk')
     run('java', '-jar', tools / 'lib/apksigner.jar', 'sign', '--ks', args.keystore, '--ks-key-alias', args.key_alias, '--ks-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--key-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--out', apk, aligned)
     run('java', '-jar', tools / 'lib/apksigner.jar', 'verify', '--verbose', '--print-certs', apk)
     run(tools / 'zipalign', '-c', '-P', '16', '4', apk)

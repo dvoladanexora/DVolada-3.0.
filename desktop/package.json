@@ -1,0 +1,66 @@
+{
+  "name": "nexpunto-desktop",
+  "version": "2.9.13",
+  "description": "NexPunto completo para Windows, basado en la APK 2.9.13",
+  "author": "Nexora Systems",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "start": "electron .",
+    "build:win": "node build-win.cjs",
+    "test:ui": "node test/ui-smoke.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "hn.nexora.nexpunto.desktop",
+    "productName": "NexPunto",
+    "copyright": "Nexora Systems",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "core.cjs",
+      "cloud.cjs",
+      "ui/**/*",
+      "icon.ico"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "NexPunto-Setup-${version}-Windows-x64.exe",
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "language": "3082",
+      "runAfterFinish": false
+    }
+  },
+  "dependencies": {
+    "@zxing/library": "0.21.3"
+  }
+}

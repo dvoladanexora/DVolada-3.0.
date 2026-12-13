@@ -1,0 +1,5 @@
+'use strict';
+let setup=false;const $=id=>document.getElementById(id);
+NexPuntoDesktop.call('loginInfo').then(info=>{setup=info.setup;$('repeatLabel').hidden=!setup;$('repeat').required=setup;$('enter').textContent=setup?'Crear administrador':'Iniciar sesión';$('caption').textContent=setup?'Crea el administrador de esta computadora.':'Ingresa con tu usuario de esta computadora.';if(setup)$('password').autocomplete='new-password';}).catch(e=>$('error').textContent=e.message);
+$('visible').onchange=()=>{for(let id of ['password','repeat'])$(id).type=$('visible').checked?'text':'password';};
+$('login').onsubmit=async e=>{e.preventDefault();$('error').textContent='';if(setup&&$('password').value!==$('repeat').value){$('error').textContent='Las contraseñas no coinciden.';return;}$('enter').disabled=true;try{await NexPuntoDesktop.call(setup?'setup':'login',$('name').value.trim(),$('password').value);}catch(error){$('error').textContent=error.message;$('password').value='';$('repeat').value='';$('enter').disabled=false;}};

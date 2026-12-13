@@ -1,0 +1,13 @@
+img.dvolada-role-logo{object-fit:contain!important;object-position:center!important;box-sizing:border-box;filter:none!important}
+img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:260px!important;max-width:100%!important;height:auto!important;max-height:150px!important;padding:6px 8px;border-radius:10px;background:#fffaf3}
+.dvl-header img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:180px!important;max-height:60px!important;flex-shrink:1}
+.dvl-header .dvl-brand{min-width:0}
+.dvl-header .dvl-brand:has(img.dvolada-role-logo)>div{display:none}
+.dvl-admin-brand:has(img.dvolada-role-logo){justify-content:center;min-width:0}
+.dvl-admin-brand img.dvolada-role-logo{width:210px!important;max-height:108px!important}
+.dvl-admin-brand:has(img.dvolada-role-logo)>span{display:none}
+.brand img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:170px!important;max-height:58px!important}
+.dv-brand-mark img.dvolada-role-logo[data-dvolada-brand-kind="icon"]{width:48px!important;height:48px!important;max-width:100%!important;max-height:48px!important;margin:0!important;transform:none!important;position:static!important}
+.dv-brand-mark:has(img.dvolada-role-logo){width:48px!important;height:48px!important;overflow:hidden;border-radius:12px}
+img.dv-restaurant-welcome-logo.dvolada-role-logo{width:min(320px,100%)!important;max-height:180px!important}
+@media(max-width:420px){.dvl-header img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:150px!important;max-height:55px!important}}

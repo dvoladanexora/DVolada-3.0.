@@ -13,6 +13,7 @@ const types = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 const assets = {};
 const files = [
@@ -24,6 +25,7 @@ const files = [
   'dvolada-slide-white.svg', 'dvolada-d-symbol.svg', 'dvolada-flash-dark.svg', 'dvolada-flash-light.svg',
   'icono D dvolada png.png', 'file_0000000022ac820d8d3528d798a39488.png',
   'file_00000000e77081fd8cf8ee8349e461b6.png',
+  ...(await readdir('dist/branding/v1.0.2')).filter(name=>name.endsWith('.webp')||name==='control-icon.png'||name.endsWith('.json')).map(name=>'branding/v1.0.2/'+name),
   ...(await readdir('dist/assets')).sort().map(name => 'assets/' + name),
 ];
 for (const name of files) {

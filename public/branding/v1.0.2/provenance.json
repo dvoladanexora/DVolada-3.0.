@@ -1,0 +1,71 @@
+{
+  "kit": "Dvolada-Kit-de-Marca-4-Apps.zip",
+  "libraryFileId": "libfile_9f57c234907c81918a863bf19b2bd9de",
+  "version": 1,
+  "images": [
+    {
+      "role": "customer",
+      "kind": "icon",
+      "source": "Cliente/Dvolada-Cliente-Icono.png",
+      "width": 512,
+      "height": 512,
+      "sourceSha256": "ed5c0592850e6595e8cf3010e01853411d28b007f28fc701678e2b4b337490fe"
+    },
+    {
+      "role": "customer",
+      "kind": "logo",
+      "source": "Cliente/Dvolada-Cliente-Logo.png",
+      "width": 2048,
+      "height": 683,
+      "sourceSha256": "ef96cbdf09137d209eb122a4224976d0eed5970f16eea0f918f9462f4043ee16"
+    },
+    {
+      "role": "restaurant",
+      "kind": "icon",
+      "source": "Restaurantes/Dvolada-Restaurantes-T2-Chef-Icono.png",
+      "width": 1254,
+      "height": 1254,
+      "sourceSha256": "24d76d5c33e2295845b603ca770b8737b23f00b98505a539694bb4c63535d953"
+    },
+    {
+      "role": "restaurant",
+      "kind": "logo",
+      "source": "Restaurantes/Dvolada-Restaurantes-T2-Chef-Logo.png",
+      "width": 1774,
+      "height": 887,
+      "sourceSha256": "40ca605a66c1eeebd9e23f1614700a8ece4f2129b44b5bef2dbff3440d7f69eb"
+    },
+    {
+      "role": "courier",
+      "kind": "icon",
+      "source": "Repartidores/Dvolada-Repartidores-M5-Urbana-Icono.png",
+      "width": 1254,
+      "height": 1254,
+      "sourceSha256": "bfc981b10c544ef10debda5fa765c5415b516f3f5741de167542894257951f89"
+    },
+    {
+      "role": "courier",
+      "kind": "logo",
+      "source": "Repartidores/Dvolada-Repartidores-M5-Urbana-Logo.png",
+      "width": 1800,
+      "height": 873,
+      "sourceSha256": "efedf04095fa9671771be76625614952c515d62d63a3e6234510dc6d02ff658a"
+    },
+    {
+      "role": "control",
+      "kind": "icon",
+      "source": "Control/Dvolada-Control-C3-Icono.png",
+      "width": 1254,
+      "height": 1254,
+      "sourceSha256": "a46f672f4e0cdf4477b6233181a2a7f805a5349319430e74607c890ab0793c54"
+    },
+    {
+      "role": "control",
+      "kind": "logo",
+      "source": "Control/Dvolada-Control-C3-Logo.png",
+      "width": 1774,
+      "height": 887,
+      "sourceSha256": "e8f7269b49f4e3c76c91edaca49cef9981010c6137602eecac86e4734d738136"
+    }
+  ]
+}

@@ -33,7 +33,7 @@ def run(*cmd):
 for app in apps:
     if args.role != 'all' and args.role != app['role']:
         continue
-    url = origin + app['path']
+    url = origin + app['path'] + '?brand=1.0.2'
     assert urlparse(url).scheme == 'https' and urlparse(url).hostname == urlparse(origin).hostname
     work = out / 'android-build' / app['slug']
     if work.exists():
@@ -45,8 +45,8 @@ for app in apps:
     source += '\n'.join(' static final String ' + key + '=' + json.dumps(value, ensure_ascii=True) + ';' for key, value in values.items())
     (work / 'src/AppConfig.java').write_text(source + '\n}\n')
     # Package the existing original Dvolada mark without redrawing it.
-    shutil.copyfile(root.parent / 'public/icon-clean-512.png', work / 'res/drawable-nodpi/app_icon.png')
-    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="2" android:versionName="1.0.1">
+    shutil.copyfile(root.parent / ('public/branding/v1.0.2/' + app['role'] + '-icon.png'), work / 'res/drawable-nodpi/app_icon.png')
+    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="3" android:versionName="1.0.2">
  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent><intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent><package android:name="com.android.chrome"/></queries>
@@ -62,9 +62,10 @@ for app in apps:
     run(tools / 'aapt2', 'link', '-o', unsigned, '-I', android, '--manifest', work / 'AndroidManifest.xml', work / 'resources.zip')
     with zipfile.ZipFile(unsigned, 'a', compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(work / 'dex/classes.dex', 'classes.dex')
+        archive.write(root.parent / ('public/branding/v1.0.2/' + app['role'] + '-logo.png'), 'assets/app_logo.png')
     aligned = work / 'aligned.apk'
     run(tools / 'zipalign', '-f', '-P', '16', '4', unsigned, aligned)
-    apk = out / ('Dvolada-' + app['file'] + '-1.0.1-pruebas.apk')
+    apk = out / ('Dvolada-' + app['file'] + '-1.0.2-pruebas.apk')
     run('java', '-jar', tools / 'lib/apksigner.jar', 'sign', '--ks', args.keystore, '--ks-key-alias', args.key_alias, '--ks-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--key-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--out', apk, aligned)
     run('java', '-jar', tools / 'lib/apksigner.jar', 'verify', '--verbose', '--print-certs', apk)
     run(tools / 'zipalign', '-c', '-P', '16', '4', apk)

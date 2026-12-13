@@ -7,7 +7,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import worker from '../dist/qa-worker.mjs';
+import {pathToFileURL} from 'node:url';
+const {default:worker}=await import(process.env.DVOLADA_TEST_WORKER_MODULE?pathToFileURL(process.env.DVOLADA_TEST_WORKER_MODULE).href:new URL('../dist/qa-worker.mjs',import.meta.url).href);
 const execFileAsync=promisify(execFile),assetCache=new Map();
 // Read public deployed assets through the host's configured network transport.
 // All API requests below stay mocked; never submit test data to the live server.
@@ -61,6 +62,8 @@ try{
  const page=app?await app.firstWindow():await ctx.newPage();await page.setViewportSize({width:390,height:844});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
  for(const [current,path] of [['customer','/cliente/cuenta/'],['restaurant','/restaurantes/'],['courier','/repartidores/']]){
   role=current;console.log('Checking',role);await page.goto(base+path);const fab=page.getByRole('button',{name:'Chat y ayuda; arrastrar para mover'});await fab.waitFor();
+  if(process.env.DVOLADA_TEST_BRANDING){await page.waitForFunction(role=>[...document.querySelectorAll('img[data-dvolada-brand]')].some(img=>img.dataset.dvoladaBrand===role&&img.complete&&img.naturalWidth>0&&img.getBoundingClientRect().width>0&&img.getBoundingClientRect().height>0),role);const logo=page.locator('img[data-dvolada-brand="'+role+'"]').first();assert.match(await logo.getAttribute('src'),new RegExp('/branding/v1.0.2/'+role+'-logo\\.webp$'));assert.equal(await logo.evaluate(img=>getComputedStyle(img).objectFit),'contain');}
+  if(process.env.DVOLADA_TEST_BRANDING)assert.equal(await page.getByRole('button',{name:'Actualizar más tarde',exact:true}).count(),0,'Branding must not cause a permanent stale-build banner');
   const initial=await fab.boundingBox();await page.mouse.move(initial.x+28,initial.y+28);await page.mouse.down();await page.mouse.move(65,160,{steps:12});await page.mouse.up();
   assert.equal(await page.getByRole('dialog',{name:'Chat y ayuda',exact:true}).count(),0,'A drag must not open the panel');
   const moved=await fab.boundingBox();assert.equal(Math.round(moved.width),56);assert.equal(Math.round(moved.height),56);assert.ok(moved.y<initial.y-30);
@@ -74,7 +77,7 @@ try{
   await panel.getByText('Reporte recibido',{exact:false}).waitFor();
   await panel.getByRole('button',{name:'Cerrar chat y ayuda'}).click();
  }
- console.log('Reports and chats verified for three apps');role='admin';await page.goto(base+'/cuenta?panel=control');await page.getByRole('button',{name:'Fallos de apps',exact:true}).click();await page.getByRole('region',{name:'Fallos de las aplicaciones'}).waitFor();await page.locator('.dv-app-report').first().waitFor();assert.equal(await page.locator('.dv-app-report').count(),3);
+ console.log('Reports and chats verified for three apps');role='admin';await page.goto(base+'/cuenta?panel=control');await page.getByRole('button',{name:'Fallos de apps',exact:true}).click();await page.getByRole('region',{name:'Fallos de las aplicaciones'}).waitFor();if(process.env.DVOLADA_TEST_BRANDING)await page.waitForFunction(()=>[...document.querySelectorAll('img[data-dvolada-brand="control"]')].some(img=>img.complete&&img.naturalWidth>0));await page.locator('.dv-app-report').first().waitFor();assert.equal(await page.locator('.dv-app-report').count(),3);
  assert.equal(reports.length,3);assert.equal(messages.length,3);assert.ok(chatCount>=6);assert.deepEqual(errors,[]);
  console.log('PASS: three role apps, six chat choices, movable fixed-size button, reports, same-key retry and Control queue. Browser runtime:',app?'Electron':'Chromium');
 }finally{if(app){const process=app.process(),closed=app.close();await Promise.race([closed,new Promise(r=>setTimeout(r,5000))]);if(process.exitCode===null)process.kill();}await browser?.close();await new Promise(r=>server.close(r));if(temp)await rm(temp,{recursive:true,force:true});}

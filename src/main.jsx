@@ -1,3 +1,5 @@
+import './role-branding.js';
+import './role-branding.css';
 import {dvoladaOffer} from './dvolada-pricing.js';
 import { appAt, CUSTOMER_ACCOUNT, dvoladaRoleDestination } from './dvolada-apps.js';
 const splitApp = import.meta.env.VITE_DVOLADA_LIVE_MODE==='true'?appAt(window.location.pathname):null;

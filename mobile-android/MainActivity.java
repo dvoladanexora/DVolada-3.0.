@@ -7,6 +7,10 @@ import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.graphics.Color;
+import android.graphics.BitmapFactory;
+import android.widget.ImageView;
+import java.io.InputStream;
+import java.io.IOException;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -23,7 +27,8 @@ public final class MainActivity extends Activity {
   super.onCreate(state);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER);
   panel.setPadding(dp(26),dp(36),dp(26),dp(36));panel.setBackgroundColor(Color.rgb(255,249,245));
-  TextView brand=new TextView(this);brand.setText(AppConfig.NAME);brand.setTextSize(28);brand.setTextColor(Color.parseColor(AppConfig.COLOR));brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setGravity(Gravity.CENTER);panel.addView(brand);
+  try(InputStream input=getAssets().open("app_logo.png")){ImageView logo=new ImageView(this);logo.setImageBitmap(BitmapFactory.decodeStream(input));logo.setContentDescription(AppConfig.NAME);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);panel.addView(logo,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(130)));}catch(IOException missing){/* Text name remains available. */}
+  TextView brand=new TextView(this);brand.setText(AppConfig.NAME);brand.setTextSize(22);brand.setTextColor(Color.parseColor(AppConfig.COLOR));brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setGravity(Gravity.CENTER);panel.addView(brand);
   TextView description=new TextView(this);description.setText(AppConfig.DESCRIPTION);description.setTextSize(17);description.setTextColor(Color.rgb(57,39,31));description.setGravity(Gravity.CENTER);description.setPadding(0,dp(18),0,dp(24));panel.addView(description);
   TextView environment=new TextView(this);environment.setText("Versión de pruebas · necesita Internet");environment.setGravity(Gravity.CENTER);environment.setTextColor(Color.rgb(84,69,63));environment.setPadding(0,0,0,dp(20));panel.addView(environment);
   Button enter=new Button(this);enter.setText("Abrir "+AppConfig.NAME);enter.setAllCaps(false);enter.setTextSize(16);panel.addView(enter);enter.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View view){openApp();}});

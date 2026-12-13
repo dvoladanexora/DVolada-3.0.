@@ -7,6 +7,10 @@ import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.graphics.Color;
+import android.graphics.BitmapFactory;
+import android.widget.ImageView;
+import java.io.InputStream;
+import java.io.IOException;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -18,13 +22,14 @@ import android.widget.TextView;
 /** Dedicated Control entry point. Authentication stays in the browser with the
  * existing server-verified Google identity; the APK contains no admin secrets. */
 public final class MainActivity extends Activity {
- private static final Uri CONTROL=Uri.parse("https://dvolada-qa.dvoladanexora.workers.dev/cuenta?panel=control");
+ private static final Uri CONTROL=Uri.parse("https://dvolada-qa.dvoladanexora.workers.dev/cuenta?panel=control&brand=1.0.2");
  private TextView status;
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER);panel.setPadding(dp(28),dp(40),dp(28),dp(40));panel.setBackgroundColor(Color.rgb(255,249,245));
-  TextView brand=new TextView(this);brand.setText("Dvolada Control");brand.setTextColor(Color.rgb(184,65,17));brand.setTextSize(29);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setGravity(Gravity.CENTER);panel.addView(brand);
+  try(InputStream input=getAssets().open("app_logo.png")){ImageView logo=new ImageView(this);logo.setImageBitmap(BitmapFactory.decodeStream(input));logo.setContentDescription("Dvolada Control");logo.setScaleType(ImageView.ScaleType.FIT_CENTER);panel.addView(logo,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,dp(130)));}catch(IOException missing){/* Text name remains available. */}
+  TextView brand=new TextView(this);brand.setText("Dvolada Control");brand.setTextColor(Color.rgb(184,65,17));brand.setTextSize(22);brand.setTypeface(Typeface.DEFAULT,Typeface.BOLD);brand.setGravity(Gravity.CENTER);panel.addView(brand);
   TextView note=new TextView(this);note.setText("Acceso exclusivo para Gerardo y Dani.\n\nIngresá con tu cuenta de Google autorizada.");note.setTextSize(17);note.setTextColor(Color.rgb(57,39,31));note.setGravity(Gravity.CENTER);note.setPadding(0,dp(24),0,dp(24));panel.addView(note);
   Button enter=new Button(this);enter.setText("Entrar a Dvolada Control");enter.setAllCaps(false);enter.setTextSize(17);panel.addView(enter);enter.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View view){openControl();}});
   status=new TextView(this);status.setTextSize(14);status.setPadding(0,dp(20),0,0);status.setGravity(Gravity.CENTER);status.setTextColor(Color.rgb(84,69,63));panel.addView(status);

@@ -508,19 +508,28 @@ test('QA push identities are signed only for the authenticated account and exact
  const origin='https://dvolada-qa.dvoladanexora.workers.dev';
  Object.assign(f.env,{QA_ONESIGNAL_APP_ID:randomUUID(), QA_ONESIGNAL_ORIGIN:origin,
   QA_ONESIGNAL_SIGNING_KEY:privateKey.export({format:'pem',type:'pkcs8'}),
-  QA_ONESIGNAL_IDENTITY_VERIFIED:'true'});
- const issue=(token,host=origin)=>worker.fetch(new Request(host+'/api/v1/push/identity',{
-  method:'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},
-  body:JSON.stringify({externalId:f.tokens.customer2.id})
+  QA_ONESIGNAL_IDENTITY_VERIFIED:'true',QA_CLIENT_ACCESS:'true',QA_RESTAURANT_COMMERCIAL:'true',CORS_ORIGINS:origin+',https://dvolada-web-staging.pages.dev'});
+ const bearer=token=>({Authorization:'Bearer '+token});
+ const cookie=(who,claim=f.tokens[who].id)=>({Cookie:'__Host-dvolada-client='+f.tokens[who].token,'X-Client-Account':claim});
+ const issue=(headers={},host=origin)=>worker.fetch(new Request(host+'/api/v1/push/identity',{
+  method:'POST',headers:{Origin:host,...headers,'Content-Type':'application/json'},
+  body:JSON.stringify({externalId:f.tokens.customer2.id,role:'restaurant'})
  }),f.env);
- assert.equal((await issue(null)).status,401);
- assert.equal((await issue(f.tokens.customer.token,'https://dvolada-web-staging.pages.dev')).status,503);
- for(const role of ['customer','customer2','staffA','staffB','courier']){
-  const response=await issue(f.tokens[role].token);
+ assert.equal((await issue()).status,401);
+ assert.equal((await issue(bearer(f.tokens.customer.token),'https://dvolada-web-staging.pages.dev')).status,503);
+ assert.equal((await issue(bearer(f.tokens.platformAdmin.token))).status,403);
+ assert.equal((await issue(cookie('customer',f.tokens.customer2.id))).status,401);
+ assert.equal((await issue({...cookie('customer'),Origin:'https://foreign.example'})).status,403);
+ for(const [role,audience,headers] of [
+  ['customer','customer',cookie('customer')],['customer2','customer',cookie('customer2')],
+  ['staffA','restaurant',bearer(f.tokens.staffA.token)],['courier','courier',cookie('courier')],
+ ]){
+  if(audience==='restaurant')f.DB.db.prepare('UPDATE auth_sessions SET staff_restaurant_id=? WHERE id=?').run(f.restaurants[0],f.tokens[role].sessionId);
+  const response=await issue(headers);
   assert.equal(response.status,200);
   assert.match(response.headers.get('cache-control'),/no-store/);
   const {externalId,jwt}=await response.json();
-  assert.equal(externalId,'dvolada-qa:'+f.tokens[role].id);
+  assert.equal(externalId,'dvolada-qa:'+audience+':'+f.tokens[role].id);
   const [head,payload,signature]=jwt.split('.');
   const claims=JSON.parse(Buffer.from(payload,'base64url'));
   assert.equal(claims.identity.external_id,externalId);
@@ -529,7 +538,7 @@ test('QA push identities are signed only for the authenticated account and exact
   assert.ok(verify('sha256',Buffer.from(head+'.'+payload),{key:publicKey,dsaEncoding:'ieee-p1363'},Buffer.from(signature,'base64url')));
  }
  f.env.QA_ONESIGNAL_IDENTITY_VERIFIED='false';
- assert.equal((await issue(f.tokens.customer.token)).status,503);
+ assert.equal((await issue(cookie('customer'))).status,503);
 });
 
 test('QA outbox targets only the current order parties and deduplicates sends across drains',async()=>{
@@ -546,7 +555,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  const jobs=f.DB.db.prepare('SELECT * FROM order_push_outbox ORDER BY event_id').all();
  assert.deepEqual(jobs.map(x=>x.audience),['restaurant','customer','courier']);
  assert.deepEqual((await Promise.all(jobs.map(j=>qaPushAudience(f.DB,j)))).map(x=>x.externalIds),[
-  ['dvolada-qa:'+f.tokens.staffA.id],['dvolada-qa:'+f.tokens.customer.id],['dvolada-qa:'+f.tokens.courier.id],
+  ['dvolada-qa:restaurant:'+f.tokens.staffA.id],['dvolada-qa:customer:'+f.tokens.customer.id],['dvolada-qa:courier:'+f.tokens.courier.id],
  ]);
  const {privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
  const sent=[];
@@ -555,6 +564,8 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
   assert.equal(request.included_segments,undefined);
   assert.equal(request.include_subscription_ids,undefined);
   assert.equal(request.data.orderId,undefined);
+  assert.equal(request.url,undefined);
+  assert.match(request.web_url,/^https:\/\/dvolada-qa\.dvoladanexora\.workers\.dev\/(cliente\/cuenta|restaurantes|repartidores)\/$/);
   assert.doesNotMatch(request.contents.es,/DV-/);
   sent.push(request);
   return Response.json({id:'provider-test'});
@@ -571,7 +582,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  assert.equal(sent.length,3);
  assert.equal(new Set(sent.map(x=>x.idempotency_key)).size,3);
  assert.deepEqual(new Set(sent.flatMap(x=>x.include_aliases.external_id)),new Set([
-  'dvolada-qa:'+f.tokens.staffA.id,'dvolada-qa:'+f.tokens.customer.id,'dvolada-qa:'+f.tokens.courier.id,
+  'dvolada-qa:restaurant:'+f.tokens.staffA.id,'dvolada-qa:customer:'+f.tokens.customer.id,'dvolada-qa:courier:'+f.tokens.courier.id,
  ]));
  assert.equal(f.DB.db.prepare("SELECT count(*) n FROM order_push_outbox WHERE outcome='sent'").get().n,3);
 });
@@ -893,7 +904,7 @@ test('cash closes against recorded sales, preserves discounts and isolates order
 test('owner issues one scoped staff credential and can revoke, disable, reset and audit it',async()=>{
  const f=await fixture(),[rid,other]=f.restaurants;
  const origin='https://dvolada-qa.dvoladanexora.workers.dev';
- Object.assign(f.env,{CORS_ORIGINS:origin,QA_CLIENT_ACCESS:'true',QA_RESTAURANT_COMMERCIAL:'true'});
+ Object.assign(f.env,{CORS_ORIGINS:origin,QA_CLIENT_ACCESS:'true',QA_RESTAURANT_COMMERCIAL:'true',CORS_ORIGINS:origin+',https://dvolada-web-staging.pages.dev'});
  await f.user('ownerA','customer',[rid,'owner']);
  await f.user('ownerB','customer',[other,'owner']);
  const staff=(suffix,body,by='ownerA',restaurantId=rid,key=randomUUID())=>f.call('/api/v1/restaurant/staff-access'+suffix,

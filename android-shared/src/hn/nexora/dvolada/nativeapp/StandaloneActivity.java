@@ -4,6 +4,9 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -20,6 +23,7 @@ import android.os.Bundle;
 import android.os.Message;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -35,8 +39,11 @@ import org.json.JSONObject;
 
 /** Per-package WebView and cookie store. Never launches a browser for HTTPS. */
 public abstract class StandaloneActivity extends Activity {
+ protected static final String ROLE_MODE_EXTRA="hn.nexora.dvolada.ROLE_MODE";
  private static final String HOST="dvolada-qa.dvoladanexora.workers.dev";
- private static final int PICK=2101,LOCATION=2102,SAVE=2103,MAX_FILE=12*1024*1024;
+ private static final String ANDROID_NOTIFICATIONS="android.permission.POST_NOTIFICATIONS";
+ private static final String ORDER_CHANNEL="dvolada-orders";
+ private static final int PICK=2101,LOCATION=2102,SAVE=2103,NOTIFICATIONS=2104,MAX_FILE=12*1024*1024;
  private FrameLayout root;private WebView main;private ProgressBar progress;private LinearLayout problem;private Dialog popup;
  private ValueCallback<Uri[]> fileCallback;private GeolocationPermissions.Callback locationCallback;private String locationOrigin,lastUrl;
  private byte[] pendingBytes;private String pendingUrl;
@@ -57,7 +64,7 @@ public abstract class StandaloneActivity extends Activity {
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);
   s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setMediaPlaybackRequiresUserGesture(true);
-  s.setUserAgentString(s.getUserAgentString()+" DvoladaAndroid/1.0.3 "+role());if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
+  s.setUserAgentString(s.getUserAgentString()+" DvoladaAndroid/1.0.4 "+role());if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
   CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(v,false);WebView.setWebContentsDebuggingEnabled(false);
   v.addJavascriptInterface(new FileSaver(v),"DvoladaFile");
   v.setWebViewClient(new WebViewClient(){
@@ -96,7 +103,11 @@ public abstract class StandaloneActivity extends Activity {
   }});return v;
  }
  private boolean route(WebView v,String url){
+  if("dvolada-native:notification-settings".equals(url)){
+   if(v==main&&own(v)&&!"control".equals(role()))showAndroidNoticeSettings();return true;
+  }
   if(url.startsWith("dvolada-native:print")){if(own(v))((PrintManager)getSystemService(Context.PRINT_SERVICE)).print(appName(),v.createPrintDocumentAdapter(appName()),new PrintAttributes.Builder().build());return true;}
+  if(trusted(url)&&"customer".equals(role())&&own(v)&&openRoleApp(Uri.parse(url))){if(v!=main&&popup!=null)popup.dismiss();return true;}
   if(trusted(url)||"about:blank".equals(url)&&v!=main)return false;final Uri u=Uri.parse(url);String scheme=u.getScheme();
   if("tel".equals(scheme)){launch(new Intent(Intent.ACTION_DIAL,u));return true;}if("mailto".equals(scheme)){launch(new Intent(Intent.ACTION_SENDTO,u));return true;}
   if("whatsapp".equals(scheme)||"https".equals(scheme)&&"wa.me".equals(u.getHost())){
@@ -104,6 +115,68 @@ public abstract class StandaloneActivity extends Activity {
    try{startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage("com.whatsapp"));}catch(ActivityNotFoundException e){try{startActivity(new Intent(Intent.ACTION_VIEW,target).setPackage("com.whatsapp.w4b"));}catch(ActivityNotFoundException absent){toast("WhatsApp no está disponible en este teléfono.");}}return true;
   }
   if("https".equals(scheme))new AlertDialog.Builder(this).setTitle("Enlace externo").setMessage("Este enlace está fuera de Dvolada. Podés copiarlo si lo necesitás.").setPositiveButton("Copiar enlace",new android.content.DialogInterface.OnClickListener(){@Override public void onClick(android.content.DialogInterface d,int which){((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Enlace",url));}}).setNegativeButton("Cerrar",null).show();return true;
+ }
+ private boolean openRoleApp(Uri destination){
+  String path=destination.getPath();
+  boolean courier="/repartidores/".equals(path)||"/repartidores".equals(path);
+  boolean restaurant="/restaurantes/".equals(path)||"/restaurantes".equals(path);
+  if(!courier&&!restaurant)return false;
+  String slug=courier?"repartidores":"restaurantes", name=courier?"Repartidores":"Restaurantes";
+  String mode=destination.getQueryParameter("mode");
+  if(!"login".equals(mode)&&!(courier?"register".equals(mode):"affiliate".equals(mode)))mode=null;
+  Intent i=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+   .setClassName("hn.nexora.dvolada."+slug+".pruebas","hn.nexora.dvolada.mobile.MainActivity");
+  if(mode!=null)i.putExtra(ROLE_MODE_EXTRA,mode);
+  try{startActivity(i);}catch(ActivityNotFoundException e){
+   new AlertDialog.Builder(this).setTitle("Dvolada "+name).setMessage("Instalá la APK de Dvolada "+name+" de Pruebas y volvé a tocar este acceso.").setPositiveButton("Entendido",null).show();
+  }
+  return true;
+ }
+ private NotificationManager noticeManager(){return (NotificationManager)getSystemService(Context.NOTIFICATION_SERVICE);}
+ private boolean noticeEnabled(){
+  NotificationManager nm=noticeManager();
+  if(nm==null||(Build.VERSION.SDK_INT>=33&&checkSelfPermission(ANDROID_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED))return false;
+  if(Build.VERSION.SDK_INT>=24&&!nm.areNotificationsEnabled())return false;
+  if(Build.VERSION.SDK_INT>=26){
+   NotificationChannel channel=nm.getNotificationChannel(ORDER_CHANNEL);
+   if(channel!=null&&channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
+  }
+  return true;
+ }
+ private void showAndroidNoticeSettings(){
+  boolean enabled=noticeEnabled();
+  AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Notificaciones de Android")
+   .setMessage((enabled?"El permiso está activo.":"El permiso está desactivado.")+
+    " La prueba es local. Los avisos de pedidos con la app cerrada todavía no están conectados.")
+   .setNegativeButton("Cerrar",null);
+  if(enabled)dialog.setPositiveButton("Probar notificación",(d,w)->testLocalNotice());
+  else if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(ANDROID_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+   dialog.setPositiveButton("Solicitar permiso",(d,w)->requestPermissions(new String[]{ANDROID_NOTIFICATIONS},NOTIFICATIONS));
+   dialog.setNeutralButton("Abrir ajustes",(d,w)->openNoticeSettings());
+  }else dialog.setPositiveButton("Abrir ajustes",(d,w)->openNoticeSettings());
+  dialog.show();
+ }
+ private void openNoticeSettings(){
+  Intent i=Build.VERSION.SDK_INT>=26
+   ?new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())
+   :new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",getPackageName(),null));
+  launch(i);
+ }
+ @SuppressWarnings("deprecation") private void testLocalNotice(){
+  if(!noticeEnabled()){toast("El permiso de notificaciones está desactivado.");return;}
+  NotificationManager nm=noticeManager();
+  Notification.Builder builder;
+  if(Build.VERSION.SDK_INT>=26){
+   NotificationChannel channel=new NotificationChannel(ORDER_CHANNEL,"Avisos de pedidos",NotificationManager.IMPORTANCE_DEFAULT);
+   channel.setDescription("Avisos de Dvolada");channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+   nm.createNotificationChannel(channel);
+   builder=new Notification.Builder(this,ORDER_CHANNEL);
+  }else builder=new Notification.Builder(this).setDefaults(Notification.DEFAULT_ALL);
+  try{
+   nm.notify(2401,builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Dvolada: aviso de prueba")
+    .setContentText("Prueba local de notificaciones en este teléfono.").setVisibility(Notification.VISIBILITY_PRIVATE)
+    .setAutoCancel(true).build());
+  }catch(SecurityException denied){toast("Android no permitió la notificación.");}
  }
  private void launch(Intent i){try{startActivity(i);}catch(ActivityNotFoundException e){toast("No hay una aplicación compatible en este teléfono.");}}
  private void saveDialog(String name,String mime){
@@ -125,7 +198,7 @@ public abstract class StandaloneActivity extends Activity {
    }catch(Exception e){runOnUiThread(new Runnable(){@Override public void run(){toast("No se pudo guardar el archivo. Volvé a intentar.");}});}}}).start();
   }
  }
- @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==LOCATION&&locationCallback!=null){boolean allowed=false;for(int r:results)if(r==PackageManager.PERMISSION_GRANTED)allowed=true;locationCallback.invoke(locationOrigin,allowed,false);locationCallback=null;}}
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==NOTIFICATIONS){showAndroidNoticeSettings();return;}if(request==LOCATION&&locationCallback!=null){boolean allowed=false;for(int r:results)if(r==PackageManager.PERMISSION_GRANTED)allowed=true;locationCallback.invoke(locationOrigin,allowed,false);locationCallback=null;}}
  private void error(String message){
   if(problem==null){problem=new LinearLayout(this);problem.setOrientation(1);problem.setGravity(Gravity.CENTER);problem.setPadding(dp(28),dp(28),dp(28),dp(28));problem.setBackgroundColor(Color.rgb(255,249,245));try(InputStream input=getAssets().open("app_logo.png")){ImageView image=new ImageView(this);image.setImageBitmap(BitmapFactory.decodeStream(input));image.setScaleType(ImageView.ScaleType.FIT_CENTER);problem.addView(image,new LinearLayout.LayoutParams(-1,dp(125)));}catch(Exception ignored){}
    TextView text=new TextView(this);text.setTag("message");text.setTextSize(17);text.setGravity(Gravity.CENTER);problem.addView(text);Button retry=new Button(this);retry.setText("Volver a intentar");problem.addView(retry);retry.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){main.loadUrl(trusted(lastUrl)?lastUrl:startUrl());}});root.addView(problem,new FrameLayout.LayoutParams(-1,-1));}

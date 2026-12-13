@@ -141,9 +141,10 @@ async function route(req,env){
  if(googleRoute)return googleControlAuth(req,env,googleRoute[1]);
  const googleMode=req.headers.get('x-dvolada-admin')==='1';
  if(googleMode&&!/^\/api\/v1\/(admin\/|auth\/(me|logout|revoke-sessions)$)/.test(path))throw new ApiError(403,'ROLE_FORBIDDEN');
+ const pushIdentityRoute=method==='POST'&&path==='/api/v1/push/identity';
  const token=!restaurantMode&&!googleMode&&!req.headers.has('authorization')&&readClientCookie(req,env);
  if(token){
-  if(!/^\/api\/v1\/(customer\/|orders\/|restaurant\/|courier\/|admin\/|auth\/(me|logout|revoke-sessions|biometric\/(status|begin|finish))$)/.test(path))
+  if(!pushIdentityRoute&&!/^\/api\/v1\/(customer\/|orders\/|restaurant\/|courier\/|admin\/|auth\/(me|logout|revoke-sessions|biometric\/(status|begin|finish))$)/.test(path))
    throw new ApiError(403,'ROLE_FORBIDDEN');
   if(method!=='GET'&&req.headers.get('origin')!==url.origin)throw new ApiError(403,'ORIGIN_FORBIDDEN');
   const headers=new Headers(req.headers);
@@ -151,7 +152,7 @@ async function route(req,env){
   req=new Request(req,{headers});
  }
  const actor=restaurantMode?await restaurantEmailIdentity(req,env):googleMode?await googleControlActor(req,env):await identity(req,env);
- if(actor.role==='courier'&&(path==='/api/v1/auth/me'||path.startsWith('/api/v1/courier/')||
+ if(actor.role==='courier'&&(path==='/api/v1/auth/me'||pushIdentityRoute||path.startsWith('/api/v1/courier/')||
   /\/chat\/(courier|dispatch)$/.test(path)))await courierProfile(env,actor);
  if(actor.role==='platform_admin'&&!actor.googleAdmin&&googleControlRequired(req,env))throw new ApiError(403,'GOOGLE_ADMIN_REQUIRED');
  if(token&&((!['customer','courier'].includes(actor.role)&&!(actor.role==='platform_admin'&&actor.privilegedPasskey))||(path!=='/api/v1/auth/me'&&req.headers.get('x-client-account')!==actor.userId)))
@@ -161,10 +162,10 @@ async function route(req,env){
   throw new ApiError(403,'ROLE_FORBIDDEN');
  if(token&&actor.role==='platform_admin'&&!/^\/api\/v1\/(admin\/|auth\/(me|logout|revoke-sessions)$)/.test(path))
   throw new ApiError(403,'ROLE_FORBIDDEN');
- if(token&&!actor.staffRestaurantId&&(actor.role==='courier'?!/^\/api\/v1\/(courier\/|orders\/[0-9a-f-]+\/chat\/(courier|dispatch)$|auth\/(me|logout|revoke-sessions|biometric\/(status|begin|finish))$)/i.test(path):path.startsWith('/api/v1/courier/')))
+ if(token&&!pushIdentityRoute&&!actor.staffRestaurantId&&(actor.role==='courier'?!/^\/api\/v1\/(courier\/|orders\/[0-9a-f-]+\/chat\/(courier|dispatch)$|auth\/(me|logout|revoke-sessions|biometric\/(status|begin|finish))$)/i.test(path):path.startsWith('/api/v1/courier/')))
   throw new ApiError(403,'ROLE_FORBIDDEN');
  if(actor.staffRestaurantId){
-  if((!commercial&&!actor.privilegedPasskey&&!actor.sessionAudience)||!/^\/api\/v1\/(restaurant\/|orders\/[0-9a-f-]+\/chat\/(restaurant|dispatch)$|auth\/(me|logout|revoke-sessions)$)/i.test(path))
+  if((!commercial&&!actor.privilegedPasskey&&!actor.sessionAudience)||(!pushIdentityRoute&&!/^\/api\/v1\/(restaurant\/|orders\/[0-9a-f-]+\/chat\/(restaurant|dispatch)$|auth\/(me|logout|revoke-sessions)$)/i.test(path)))
    throw new ApiError(403,'ROLE_FORBIDDEN');
  }else if(token&&path.startsWith('/api/v1/restaurant/'))throw new ApiError(403,'ROLE_FORBIDDEN');
 
@@ -183,7 +184,7 @@ async function route(req,env){
  if(method==='POST'&&courierRating)return respond(req,env,200,await rateCourier(req,env,actor,courierRating[1]));
  if(path.startsWith('/api/v1/admin/control/courier-commercial/'))return courierCommercial(req,env,actor,path.slice('/api/v1/admin/control/'.length));
  if(path.startsWith('/api/v1/admin/control/'))return controlRoute(req,env,actor,path.slice('/api/v1/admin/control/'.length));
- if(method==='POST'&&path==='/api/v1/push/identity'){
+ if(pushIdentityRoute){
   return respond(req,env,200,await issueQaPushIdentity(req,env,actor));
  }
  if(method==='GET'&&path==='/api/v1/auth/me'){

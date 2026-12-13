@@ -16,10 +16,18 @@ const base64url = bytes => btoa(String.fromCharCode(...bytes))
  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const encodeJson = value => base64url(encoder.encode(JSON.stringify(value)));
 
+export function qaPushAlias(role, id) {
+ if (!['customer','restaurant','courier'].includes(role)) throw new Error('Invalid push audience');
+ return 'dvolada-qa:' + role + ':' + requireUuid(id);
+}
+
 export async function issueQaPushIdentity(request, env, actor) {
  const appId = qaPushAppId(request, env);
  if (!appId) throw new ApiError(503, 'PUSH_SETUP_PENDING');
- const externalId = 'dvolada-qa:' + requireUuid(actor.userId);
+ if (actor.role === 'platform_admin' || actor.googleAdmin) throw new ApiError(403, 'ROLE_FORBIDDEN');
+ const role = actor.staffRestaurantId ? 'restaurant' : actor.role;
+ if (!['customer','restaurant','courier'].includes(role)) throw new ApiError(403, 'ROLE_FORBIDDEN');
+ const externalId = qaPushAlias(role, actor.userId);
  const expiresAt = Math.floor(Date.now() / 1000) + 300;
  try {
   const pkcs8 = env.QA_ONESIGNAL_SIGNING_KEY

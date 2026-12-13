@@ -33,7 +33,7 @@ def run(*cmd):
 for app in apps:
     if args.role != 'all' and args.role != app['role']:
         continue
-    url = origin + app['path'] + '?native=1.0.3'
+    url = origin + app['path'] + '?native=1.0.4'
     assert urlparse(url).scheme == 'https' and urlparse(url).hostname == urlparse(origin).hostname
     work = out / 'android-build' / app['slug']
     if work.exists():
@@ -46,9 +46,10 @@ for app in apps:
     (work / 'src/AppConfig.java').write_text(source + '\n}\n')
     # Package the existing original Dvolada mark without redrawing it.
     shutil.copyfile(root.parent / ('public/branding/v1.0.2/' + app['role'] + '-icon.png'), work / 'res/drawable-nodpi/app_icon.png')
-    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="4" android:versionName="1.0.3">
+    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="5" android:versionName="1.0.4">
  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/></queries>
  <application android:label="%s (Pruebas)" android:icon="@drawable/app_icon" android:roundIcon="@drawable/app_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:enableOnBackInvokedCallback="false" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:supportsRtl="true">
   <activity android:name="hn.nexora.dvolada.mobile.MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
@@ -65,7 +66,7 @@ for app in apps:
         archive.write(root.parent / ('public/branding/v1.0.2/' + app['role'] + '-logo.png'), 'assets/app_logo.png')
     aligned = work / 'aligned.apk'
     run(tools / 'zipalign', '-f', '-P', '16', '4', unsigned, aligned)
-    apk = out / ('Dvolada-' + app['file'] + '-1.0.3-pruebas.apk')
+    apk = out / ('Dvolada-' + app['file'] + '-1.0.4-pruebas.apk')
     run('java', '-jar', tools / 'lib/apksigner.jar', 'sign', '--ks', args.keystore, '--ks-key-alias', args.key_alias, '--ks-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--key-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--out', apk, aligned)
     run('java', '-jar', tools / 'lib/apksigner.jar', 'verify', '--verbose', '--print-certs', apk)
     run(tools / 'zipalign', '-c', '-P', '16', '4', apk)

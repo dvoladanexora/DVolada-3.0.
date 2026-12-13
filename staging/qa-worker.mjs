@@ -41,7 +41,7 @@ export default {
         status:401,headers:{...headers,'Content-Type':'application/json','Cache-Control':'no-store'},
       });
     if (pathname === '/health' || pathname.startsWith('/api/v1/')) {
-      if (pathname === '/api/v1/push/identity' && env.QA_PUSH_ALLOWED !== 'true')
+      if (pathname === '/api/v1/push/identity' && (!qa || env.QA_PUSH_ALLOWED !== 'true' || !qaOrderPushConfigured(env)))
         return new Response(JSON.stringify({ error: 'PUSH_SETUP_PENDING' }), {
           status: 503, headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         });
@@ -55,7 +55,7 @@ export default {
     }
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 });
     if (pathname === '/push-config') {
-      const appId = env.QA_PUSH_ALLOWED === 'true' ? qaPushAppId(request, env) : null;
+      const appId = qa && env.QA_PUSH_ALLOWED === 'true' && qaOrderPushConfigured(env) ? qaPushAppId(request, env) : null;
       return new Response(request.method === 'HEAD' ? null : JSON.stringify({ enabled: Boolean(appId), appId }), {
         headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
       });

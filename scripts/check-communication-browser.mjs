@@ -5,14 +5,26 @@ import {Readable} from 'node:stream';
 import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import worker from '../dist/qa-worker.mjs';
+const execFileAsync=promisify(execFile),assetCache=new Map();
+// Read public deployed assets through the host's configured network transport.
+// All API requests below stay mocked; never submit test data to the live server.
+async function publicAsset(route,url){
+ if(route.request().method()!=='GET')return route.abort();
+ if(!assetCache.has(url.href))assetCache.set(url.href,execFileAsync('curl',['--compressed','--silent','--show-error','--max-time','30','--write-out','\n%{http_code}',url.href],{encoding:'buffer',maxBuffer:12*1024*1024}));
+ const {stdout}=await assetCache.get(url.href),status=Number(stdout.subarray(-3).toString()),body=stdout.subarray(0,-4);
+ const extension=url.pathname.split('.').at(-1),type={js:'application/javascript',css:'text/css',png:'image/png',svg:'image/svg+xml',webp:'image/webp',json:'application/json',webmanifest:'application/manifest+json',woff2:'font/woff2'}[extension]||'text/html';
+ return route.fulfill({status,body,contentType:type});
+}
 const host='dvolada-qa.dvoladanexora.workers.dev';
 const server=createServer(async(req,res)=>{try{
  const response=await worker.fetch(new Request('https://'+host+req.url,{method:req.method,headers:req.headers}),{DVOLADA_QA_HOST:host},{});
  const headers=Object.fromEntries(response.headers);if(headers.location)headers.location=new URL(headers.location).pathname+new URL(headers.location).search;
  res.writeHead(response.status,headers);if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
 }catch{res.writeHead(500).end()}});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=process.env.DVOLADA_BROWSER_BASE_URL||'http://127.0.0.1:'+server.address().port;
 let browser,app,ctx,temp;
 try{
  if(process.env.DVOLADA_TEST_ELECTRON){
@@ -27,9 +39,9 @@ try{
  const order={id:'2754ab81-8654-44fd-802f-77768fd360ce',orderNumber:'DV-CHAT',restaurantName:'Restaurante ficticio',status:'En camino',courierResponse:'accepted',version:3,totalMinor:10000,deliveryMethod:'delivery'};
  const identity=()=>({user:{id:'subject-'+role,displayName:'Cuenta ficticia',role:roleNames[role],...(role==='restaurant'?{sessionAudience:'restaurant'}:{}),...(role==='admin'?{googleAdmin:true}:{})},restaurants:role==='restaurant'?[{restaurant_id:'sample-restaurant',name:'Restaurante ficticio',staff_role:'manager'}]:[]});
  await ctx.addInitScript(()=>{navigator.serviceWorker.register=()=>Promise.reject(Error('Disabled in test'));});
- await ctx.route('**/*',r=>{
+ await ctx.route('**/*',async r=>{
   const u=new URL(r.request().url()),p=u.pathname,m=r.request().method();if(u.origin!==base)return r.abort();
-  if(!p.startsWith('/api/')&&p!=='/push-config')return r.continue();const send=(json,status=200)=>r.fulfill({json,status});
+  if(!p.startsWith('/api/')&&p!=='/push-config')return process.env.DVOLADA_BROWSER_BASE_URL?publicAsset(r,u):r.continue();const send=(json,status=200)=>r.fulfill({json,status});
   if(p==='/push-config')return send({enabled:false});
   if(p.endsWith('/auth/client/config'))return send({enabled:true,commercial:true,publicAuth:false});
   if(p.endsWith('/auth/me'))return send(identity());

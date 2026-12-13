@@ -1,0 +1,35 @@
+[
+  {
+    "role": "customer",
+    "slug": "cliente",
+    "package": "hn.nexora.dvolada.cliente.pruebas",
+    "name": "Dvolada Cliente",
+    "file": "Cliente",
+    "path": "/cliente/cuenta/",
+    "description": "Pedí comida y seguí tu entrega.",
+    "color": "#f26732",
+    "icon": "M26 43h48l5 35H21zm12 0v-8a12 12 0 0 1 24 0v8"
+  },
+  {
+    "role": "restaurant",
+    "slug": "restaurantes",
+    "package": "hn.nexora.dvolada.restaurantes.pruebas",
+    "name": "Dvolada Restaurantes",
+    "file": "Restaurantes",
+    "path": "/restaurantes/",
+    "description": "Administrá tu menú y atendé los pedidos.",
+    "color": "#b74722",
+    "icon": "M24 46h52l-6-17H30zm4 0v32h44V46M46 78V57h14v21"
+  },
+  {
+    "role": "courier",
+    "slug": "repartidores",
+    "package": "hn.nexora.dvolada.repartidores.pruebas",
+    "name": "Dvolada Repartidores",
+    "file": "Repartidores",
+    "path": "/repartidores/",
+    "description": "Recibí, recogé y entregá tus pedidos.",
+    "color": "#224d63",
+    "icon": "M36 74a11 11 0 1 0-22 0 11 11 0 1 0 22 0m50 0a11 11 0 1 0-22 0 11 11 0 1 0 22 0M25 74l13-24h24l13 24M40 74h13l12-36h10M32 50h13"
+  }
+]

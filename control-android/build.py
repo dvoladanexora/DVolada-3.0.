@@ -8,7 +8,7 @@ root=pathlib.Path(__file__).resolve().parent;out=pathlib.Path(args.out).resolve(
 tools=pathlib.Path(args.build_tools).resolve();android=str(pathlib.Path(args.android_jar).resolve())
 def run(*cmd):subprocess.run(list(map(str,cmd)),check=True)
 classes=work/'classes';classes.mkdir(exist_ok=True);dex=work/'dex';dex.mkdir(exist_ok=True)
-run('java','-jar',args.ecj,'-source','1.8','-target','1.8','-proc:none','-bootclasspath',android,'-d',classes,*root.glob('src/**/*.java'))
+run('java','-jar',args.ecj,'-source','1.8','-target','1.8','-proc:none','-bootclasspath',android,'-d',classes,*root.glob('src/**/*.java'),*(root.parent/'android-shared/src').glob('**/*.java'))
 run('java','-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--lib',android,'--min-api','23','--output',dex,*classes.glob('**/*.class'))
 resource_dir=work/'res'/'drawable-nodpi';resource_dir.mkdir(parents=True,exist_ok=True)
 shutil.copyfile(root.parent/'public/branding/v1.0.2/control-icon.png',resource_dir/'control_icon.png')

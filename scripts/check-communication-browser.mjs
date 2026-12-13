@@ -35,7 +35,7 @@ try{
   ctx=(await app.firstWindow()).context();
  }else{browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});}
  const roleNames={customer:'customer',restaurant:'customer',courier:'courier',admin:'platform_admin'};
- let role='customer',failed=false,chatCount=0;
+ let role='customer',failed=false,chatCount=0,nativeSignedIn=false;const pairingCode='0011-2233-4455-6677-8899-AABB-CCDD-EEFF';
  const reports=[],messages=[],keys=[],errors=[];
  const order={id:'2754ab81-8654-44fd-802f-77768fd360ce',orderNumber:'DV-CHAT',restaurantName:'Restaurante ficticio',status:'En camino',courierResponse:'accepted',version:3,totalMinor:10000,deliveryMethod:'delivery'};
  const identity=()=>({user:{id:'subject-'+role,displayName:'Cuenta ficticia',role:roleNames[role],...(role==='restaurant'?{sessionAudience:'restaurant'}:{}),...(role==='admin'?{googleAdmin:true}:{})},restaurants:role==='restaurant'?[{restaurant_id:'sample-restaurant',name:'Restaurante ficticio',staff_role:'manager'}]:[]});
@@ -45,7 +45,9 @@ try{
   if(!p.startsWith('/api/')&&p!=='/push-config')return process.env.DVOLADA_BROWSER_BASE_URL?publicAsset(r,u):r.continue();const send=(json,status=200)=>r.fulfill({json,status});
   if(p==='/push-config')return send({enabled:false});
   if(p.endsWith('/auth/client/config'))return send({enabled:true,commercial:true,publicAuth:false});
-  if(p.endsWith('/auth/me'))return send(identity());
+  if(p.endsWith('/auth/me'))return process.env.DVOLADA_TEST_CONTROL_NATIVE&&role==='admin'&&!nativeSignedIn?send({error:'SESSION_REQUIRED'},401):send(identity());
+  if(p==='/api/v1/auth/control/native-login'){const code=r.request().postDataJSON().code;if(code!==pairingCode)return send({error:'NATIVE_TICKET_INVALID'},401);nativeSignedIn=true;return r.fulfill({status:204});}
+  if(p==='/api/v1/auth/control/native-ticket'){assert.equal(r.request().headers()['x-dvolada-admin'],'1');return send({code:pairingCode,expiresAt:Math.floor(Date.now()/1000)+300,sessionHours:8},201);}
   if(p==='/api/v1/admin/control/app-reports')return send({reports:reports.map((b,i)=>({id:'report-'+i,app_role:b.role,category:b.category,detail:b.detail,status:'open',version:1,reporter_name:'Cuenta ficticia',opened_at:Math.floor(Date.now()/1000)})),next:null});
   if(p.endsWith('/app-reports')&&m==='POST'){
    const b=r.request().postDataJSON(),key=r.request().headers()['idempotency-key'];keys.push(key);assert.match(key,/^[a-f0-9-]{36}$/);
@@ -59,6 +61,7 @@ try{
   if(p==='/api/v1/restaurant/orders')return send({orders:[order],onlineState:'open'});
   return send({restaurants:[],orders:[],couriers:[],products:[],ids:[],campaigns:[],alerts:{},counts:{restaurants:0,couriers:0}});
  });
+ if(process.env.DVOLADA_TEST_CONTROL_NATIVE)await ctx.addInitScript(()=>{const original=navigator.userAgent;Object.defineProperty(navigator,'userAgent',{get:()=>original+(new URL(location.href).searchParams.has('native')?' DvoladaAndroid/1.0.3 control':'')})});
  const page=app?await app.firstWindow():await ctx.newPage();await page.setViewportSize({width:390,height:844});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
  for(const [current,path] of [['customer','/cliente/cuenta/'],['restaurant','/restaurantes/'],['courier','/repartidores/']]){
   role=current;console.log('Checking',role);await page.goto(base+path);const fab=page.getByRole('button',{name:'Chat y ayuda; arrastrar para mover'});await fab.waitFor();
@@ -77,7 +80,9 @@ try{
   await panel.getByText('Reporte recibido',{exact:false}).waitFor();
   await panel.getByRole('button',{name:'Cerrar chat y ayuda'}).click();
  }
- console.log('Reports and chats verified for three apps');role='admin';await page.goto(base+'/cuenta?panel=control');await page.getByRole('button',{name:'Fallos de apps',exact:true}).click();await page.getByRole('region',{name:'Fallos de las aplicaciones'}).waitFor();if(process.env.DVOLADA_TEST_BRANDING)await page.waitForFunction(()=>[...document.querySelectorAll('img[data-dvolada-brand="control"]')].some(img=>img.complete&&img.naturalWidth>0));await page.locator('.dv-app-report').first().waitFor();assert.equal(await page.locator('.dv-app-report').count(),3);
+ console.log('Reports and chats verified for three apps');role='admin';await page.goto(base+'/cuenta?panel=control'+(process.env.DVOLADA_TEST_CONTROL_NATIVE?'&native=1.0.3':''));if(process.env.DVOLADA_TEST_CONTROL_NATIVE){const link=page.getByRole('region',{name:'Vincular Dvolada Control'});await link.waitFor();await link.getByLabel('Código de vinculación').fill('INVALIDO');await link.getByRole('button',{name:'Entrar a Control',exact:true}).click();await link.getByRole('alert').getByText('El código venció',{exact:false}).waitFor();await link.getByLabel('Código de vinculación').fill(pairingCode);await link.getByRole('button',{name:'Entrar a Control',exact:true}).click();}
+ await page.getByRole('button',{name:'Fallos de apps',exact:true}).click();await page.getByRole('region',{name:'Fallos de las aplicaciones'}).waitFor();if(process.env.DVOLADA_TEST_BRANDING)await page.waitForFunction(()=>[...document.querySelectorAll('img[data-dvolada-brand="control"]')].some(img=>img.complete&&img.naturalWidth>0));await page.locator('.dv-app-report').first().waitFor();assert.equal(await page.locator('.dv-app-report').count(),3);
+ if(process.env.DVOLADA_TEST_CONTROL_NATIVE){await page.goto(base+'/cuenta?panel=control');await page.getByRole('button',{name:'Mi acceso',exact:true}).click();await page.getByRole('button',{name:'Generar código para Android',exact:true}).click();await page.getByText(pairingCode,{exact:false}).waitFor();assert.equal(await page.getByRole('region',{name:'Vincular Dvolada Control'}).count(),0);console.log('PASS: native Control pairing rejects an invalid code, opens the authorized panel and issues a ticket from browser security settings.');}
  assert.equal(reports.length,3);assert.equal(messages.length,3);assert.ok(chatCount>=6);assert.deepEqual(errors,[]);
  console.log('PASS: three role apps, six chat choices, movable fixed-size button, reports, same-key retry and Control queue. Browser runtime:',app?'Electron':'Chromium');
 }finally{if(app){const process=app.process(),closed=app.close();await Promise.race([closed,new Promise(r=>setTimeout(r,5000))]);if(process.exitCode===null)process.kill();}await browser?.close();await new Promise(r=>server.close(r));if(temp)await rm(temp,{recursive:true,force:true});}

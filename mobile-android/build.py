@@ -33,29 +33,29 @@ def run(*cmd):
 for app in apps:
     if args.role != 'all' and args.role != app['role']:
         continue
-    url = origin + app['path'] + '?brand=1.0.2'
+    url = origin + app['path'] + '?native=1.0.3'
     assert urlparse(url).scheme == 'https' and urlparse(url).hostname == urlparse(origin).hostname
     work = out / 'android-build' / app['slug']
     if work.exists():
         shutil.rmtree(work)
     for directory in ['classes', 'dex', 'res/drawable-nodpi', 'src']:
         (work / directory).mkdir(parents=True, exist_ok=True)
-    values = {'NAME': app['name'], 'DESCRIPTION': app['description'], 'COLOR': app['color'], 'START_URL': url}
+    values = {'NAME': app['name'], 'DESCRIPTION': app['description'], 'COLOR': app['color'], 'START_URL': url, 'ROLE': app['role']}
     source = 'package hn.nexora.dvolada.mobile;\nfinal class AppConfig {\n'
     source += '\n'.join(' static final String ' + key + '=' + json.dumps(value, ensure_ascii=True) + ';' for key, value in values.items())
     (work / 'src/AppConfig.java').write_text(source + '\n}\n')
     # Package the existing original Dvolada mark without redrawing it.
     shutil.copyfile(root.parent / ('public/branding/v1.0.2/' + app['role'] + '-icon.png'), work / 'res/drawable-nodpi/app_icon.png')
-    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="3" android:versionName="1.0.2">
+    manifest = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="4" android:versionName="1.0.3">
  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.INTERNET"/>
- <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent><intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent><package android:name="com.android.chrome"/></queries>
- <application android:label="%s (Pruebas)" android:icon="@drawable/app_icon" android:roundIcon="@drawable/app_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:supportsRtl="true">
+ <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/></queries>
+ <application android:label="%s (Pruebas)" android:icon="@drawable/app_icon" android:roundIcon="@drawable/app_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:enableOnBackInvokedCallback="false" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:supportsRtl="true">
   <activity android:name="hn.nexora.dvolada.mobile.MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  </application>
 </manifest>''' % (app['package'], escape(app['name']))
     (work / 'AndroidManifest.xml').write_text(manifest)
-    run('java', '-jar', args.ecj, '-source', '1.8', '-target', '1.8', '-proc:none', '-bootclasspath', android, '-d', work / 'classes', root / 'MainActivity.java', work / 'src/AppConfig.java')
+    run('java', '-jar', args.ecj, '-source', '1.8', '-target', '1.8', '-proc:none', '-bootclasspath', android, '-d', work / 'classes', root / 'MainActivity.java', work / 'src/AppConfig.java', *sorted((root.parent / 'android-shared/src').glob('**/*.java')))
     run('java', '-cp', tools / 'lib/d8.jar', 'com.android.tools.r8.D8', '--lib', android, '--min-api', '23', '--output', work / 'dex', *sorted((work / 'classes').glob('**/*.class')))
     run(tools / 'aapt2', 'compile', '--dir', work / 'res', '-o', work / 'resources.zip')
     unsigned = work / 'unsigned.apk'
@@ -65,7 +65,7 @@ for app in apps:
         archive.write(root.parent / ('public/branding/v1.0.2/' + app['role'] + '-logo.png'), 'assets/app_logo.png')
     aligned = work / 'aligned.apk'
     run(tools / 'zipalign', '-f', '-P', '16', '4', unsigned, aligned)
-    apk = out / ('Dvolada-' + app['file'] + '-1.0.2-pruebas.apk')
+    apk = out / ('Dvolada-' + app['file'] + '-1.0.3-pruebas.apk')
     run('java', '-jar', tools / 'lib/apksigner.jar', 'sign', '--ks', args.keystore, '--ks-key-alias', args.key_alias, '--ks-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--key-pass', 'env:DVOLADA_ANDROID_KEY_PASSWORD', '--out', apk, aligned)
     run('java', '-jar', tools / 'lib/apksigner.jar', 'verify', '--verbose', '--print-certs', apk)
     run(tools / 'zipalign', '-c', '-P', '16', '4', apk)

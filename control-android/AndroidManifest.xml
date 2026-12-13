@@ -1,8 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="hn.nexora.dvoladacontrol" android:versionCode="3" android:versionName="1.0.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="hn.nexora.dvoladacontrol" android:versionCode="4" android:versionName="1.0.3">
  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36" />
  <uses-permission android:name="android.permission.INTERNET" />
- <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent><intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent><package android:name="com.android.chrome"/></queries>
- <application android:label="Dvolada Control" android:icon="@drawable/control_icon" android:roundIcon="@drawable/control_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:supportsRtl="true">
+ <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><queries><package android:name="com.whatsapp"/><package android:name="com.whatsapp.w4b"/></queries>
+ <application android:label="Dvolada Control" android:icon="@drawable/control_icon" android:roundIcon="@drawable/control_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:enableOnBackInvokedCallback="false" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:supportsRtl="true">
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  </application>
 </manifest>

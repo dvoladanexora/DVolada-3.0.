@@ -5,11 +5,12 @@ import {readFileSync} from 'node:fs';
 import {generateKeyPairSync,randomBytes,randomUUID,verify,createHash,sign} from 'node:crypto';
 import {isoCBOR} from '@simplewebauthn/server/helpers';
 import worker from '../src/index.js';
+import {controlNativeAuth} from '../src/control-native-auth.js';
 import {drainQaOrderPush,qaPushAudience} from '../src/qa-order-push.js';
 import {hmacHex} from '../src/security.js';
 import {exchangeFirebase,verifyFirebaseIdToken} from '../src/firebase-identity.js';
 
-const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql'].map(file=>
+const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql'].map(file=>
  readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 const PEPPER='test-session-pepper-only-not-production-123456789012345';
 const PIN_SECRET='test-pin-secret-only-not-production-987654321098765';
@@ -2064,4 +2065,38 @@ test('all three chat pairs work in both directions and unrelated users cannot re
  f.DB.db.prepare("UPDATE online_orders SET status='Cancelado' WHERE id=?").run(id);
  const closed=await f.call(path('restaurant'),{by:'customer'});assert.equal(closed.body.writable,false);
  assert.equal((await f.call(path('restaurant'),{by:'customer',method:'POST',key:randomUUID(),body:{message:'No debe enviarse'}})).status,409);
+});
+
+
+test('native Control tickets require Google, preserve the allowed identities and grant one isolated eight-hour session',async()=>{
+ const f=await fixture(),origin='https://dvolada-qa.dvoladanexora.workers.dev',email='authorized@gmail.com',id=f.tokens.platformAdmin.id;
+ Object.assign(f.env,{DVOLADA_QA_HOST:new URL(origin).hostname,CORS_ORIGINS:origin,GOOGLE_ADMIN_ONLY:'true',GOOGLE_ADMIN_CLIENT_ID:'native-test.apps.googleusercontent.com',GOOGLE_ADMIN_EMAILS:email+',second@gmail.com'});
+ f.DB.db.prepare("UPDATE users SET firebase_uid='google-admin:native-test',verified_email=? WHERE id=?").run(email,id);
+ const token=randomBytes(32).toString('base64url');
+ f.DB.db.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,device_label,expires_at) VALUES(?,?,?,'Google test',?)").run(randomUUID(),id,await hmacHex(PEPPER,'google-control:v1:session:'+token),Math.floor(Date.now()/1000)+28800);
+ const headers={Origin:origin,'Content-Type':'application/json',Cookie:'__Host-dvolada-control='+token,'X-Dvolada-Admin':'1'};
+ const issue=()=>controlNativeAuth(new Request(origin+'/api/v1/auth/control/native-ticket',{method:'POST',headers,body:'{}'}),f.env,worker);
+ const denied=await controlNativeAuth(new Request(origin+'/api/v1/auth/control/native-ticket',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Dvolada-Admin':'1',Authorization:'Bearer '+f.tokens.platformAdmin.token},body:'{}'}),f.env,worker);
+ assert.equal(denied.status,401);
+ const response=await issue();assert.equal(response.status,201);const {code,sessionHours}=await response.json();assert.match(code,/^(?:[A-F0-9]{4}-){7}[A-F0-9]{4}$/);assert.equal(sessionHours,8);
+ const stored=f.DB.db.prepare('SELECT * FROM control_native_tickets').get();assert.equal(stored.user_id,id);assert.equal(stored.code_hash.length,64);assert.ok(!JSON.stringify(stored).includes(code.replaceAll('-','').toLowerCase()));
+ const login=()=>controlNativeAuth(new Request(origin+'/api/v1/auth/control/native-login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code})}),f.env,worker);
+ const results=await Promise.all([login(),login()]);assert.deepEqual(results.map(r=>r.status).sort(),[204,401]);
+ const success=results.find(r=>r.status===204),cookie=success.headers.get('set-cookie').split(';')[0];assert.match(success.headers.get('set-cookie'),/Secure; HttpOnly; SameSite=Strict; Max-Age=28800/);
+ assert.equal(f.DB.db.prepare("SELECT COUNT(*) n FROM auth_sessions WHERE device_label='Dvolada Control Android'").get().n,1);
+ const me=()=>worker.fetch(new Request(origin+'/api/v1/admin/overview',{headers:{Origin:origin,Cookie:cookie,'X-Dvolada-Admin':'1'}}),f.env);
+ assert.equal((await me()).status,200);
+ f.env.GOOGLE_ADMIN_EMAILS='second@gmail.com';assert.equal((await me()).status,401);
+ f.env.GOOGLE_ADMIN_EMAILS=email+',second@gmail.com';const expired=await issue(),ticket=await expired.json();f.DB.db.prepare('UPDATE control_native_tickets SET expires_at=unixepoch()-1 WHERE used_at IS NULL').run();
+ const expiredLogin=await controlNativeAuth(new Request(origin+'/api/v1/auth/control/native-login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:ticket.code})}),f.env,worker);assert.equal(expiredLogin.status,401);
+ const cross=await controlNativeAuth(new Request(origin+'/api/v1/auth/control/native-login',{method:'POST',headers:{Origin:'https://attacker.example','Content-Type':'application/json'},body:JSON.stringify({code})}),f.env,worker);assert.equal(cross.status,403);
+});
+
+test('native Control rejects brute force and never accepts a username as a pairing credential',async()=>{
+ const f=await fixture(),origin='https://dvolada-qa.dvoladanexora.workers.dev';Object.assign(f.env,{DVOLADA_QA_HOST:new URL(origin).hostname,GOOGLE_ADMIN_ONLY:'true',GOOGLE_ADMIN_CLIENT_ID:'native-test.apps.googleusercontent.com',GOOGLE_ADMIN_EMAILS:'authorized@gmail.com'});
+ const login=body=>controlNativeAuth(new Request(origin+'/api/v1/auth/control/native-login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)}),f.env,worker);
+ assert.equal((await login({code:'authorized@gmail.com'})).status,400);
+ for(let i=0;i<12;i++)assert.equal((await login({code:'f'.repeat(32)})).status,401);
+ assert.equal((await login({code:'f'.repeat(32)})).status,429);
+ assert.equal(f.DB.db.prepare("SELECT COUNT(*) n FROM auth_sessions WHERE device_label='Dvolada Control Android'").get().n,0);
 });

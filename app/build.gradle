@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'hn.dvolada.app'
  compileSdk 34
- defaultConfig { applicationId 'hn.dvolada.app'; minSdk 24; targetSdk 34; versionCode 40; versionName '2.9.4' }
+ defaultConfig { applicationId 'hn.dvolada.app'; minSdk 24; targetSdk 34; versionCode 41; versionName '2.9.5' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation 'androidx.webkit:webkit:1.11.0'; implementation 'com.google.zxing:core:3.5.3'; implementation 'com.journeyapps:zxing-android-embedded:4.3.0' }

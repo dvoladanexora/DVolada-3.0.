@@ -1,6 +1,6 @@
 {
-  "revision": 2904,
-  "label": "2.9.4",
-  "minNative": 40,
-  "notes": "Protección de registros reales, quitar demostración con contraseña y copia local, recuperación individual de proveedores y archivo de nube limitado."
+  "revision": 2905,
+  "label": "2.9.5",
+  "minNative": 41,
+  "notes": "Datos y respaldos locales separados por cuenta de correo, recuperación de la copia de la cuenta al iniciar sesión y conservación del archivo anterior."
 }

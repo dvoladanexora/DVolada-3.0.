@@ -34,7 +34,7 @@ export default function CommunicationHub({role,orders,api,offline,openChat,chatO
   if(pending.current?.fingerprint!==fingerprint)pending.current={fingerprint,key:crypto.randomUUID()};
   inflight.current=true;setBusy(true);setError('');setMessage('');
   try{const result=await api.submitAppReport(role,body,pending.current.key,restaurantId);
-   if(!mounted.current)return;setMessage('Reporte recibido · referencia '+result.report.id.slice(0,8)+'. Lo veremos en Dvolada Control.');setDetail('');setCategory('');pending.current=null;
+   if(!mounted.current)return;setMessage('Reporte recibido. Nuestro equipo lo atenderá. Referencia: '+result.report.id.slice(0,8)+'.');setDetail('');setCategory('');pending.current=null;
   }catch(err){if(!mounted.current)return;if(!onSessionError(err))setError(err.code==='APP_REPORT_LIMIT'?'Ya enviaste varios reportes. Intentá más tarde.':err.code==='REPORT_DETAIL_REQUIRED'?'Describí el problema con al menos 8 caracteres.':'No se confirmó el envío. Tu texto sigue aquí; podés reintentar.');}
   finally{inflight.current=false;if(mounted.current)setBusy(false)}
  }

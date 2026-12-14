@@ -13,8 +13,8 @@ export default function AppFailureQueue({api,offline}){
   <button type="button" className="dvl-action secondary" disabled={offline||busy} onClick={()=>setTick(v=>v+1)}>Actualizar reportes</button>
   {error&&<p role="alert">{error}</p>}{offline&&<p>Sin conexión.</p>}{!offline&&!data&&!error&&<p role="status">Cargando reportes…</p>}
   {data?.reports.length===0&&<p>No hay reportes con estos filtros.</p>}
-  {data?.reports.map(report=><details className="dv-app-report" key={report.id}><summary><strong>{appReportCategories[report.category]}</strong> · {appRoleLabels[report.app_role]}</summary>
-   <p>{report.detail||'Sin detalles adicionales.'}</p><small>Enviado por {report.reporter_name}{report.restaurant_name?' · '+report.restaurant_name:''}</small><small>{new Date(report.opened_at*1000).toLocaleString('es-HN',{timeZone:'America/Tegucigalpa'})} · Ref. {report.id.slice(0,8)}</small>
+  {data?.reports.map(report=><details className="dv-app-report" key={report.id}><summary><strong>{appReportCategories[report.category]}</strong> · {appRoleLabels[report.app_role]} · Ref. {report.id.slice(0,8)}</summary>
+   <p>{report.detail||'Sin detalles adicionales.'}</p><small>Enviado por {report.reporter_name}{report.restaurant_name?' · '+report.restaurant_name:''}</small><small>{new Date(report.opened_at*1000).toLocaleString('es-HN',{timeZone:'America/Tegucigalpa'})}</small>
    {report.resolution&&<p>Resolución: {report.resolution}</p>}
    {report.status!=='resolved'&&<form className="dvl-stack" onSubmit={e=>update(e,report)}><label>Atención<select name="status" defaultValue="review"><option value="review">En revisión</option><option value="resolved">Resuelto</option></select></label><label>Resolución al cerrar<textarea name="resolution" maxLength={1600} rows={3}/></label><button className="dvl-action" disabled={offline||busy}>Guardar atención</button></form>}
   </details>)}

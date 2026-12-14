@@ -24,7 +24,7 @@ export default function ControlReportBell({api,offline,accountId,onOpen,activeRe
   async function check(force=false){
    if(document.hidden||inFlight||!alive||(!force&&Date.now()-last<intervalMs))return;
    last=Date.now();inFlight=true;
-   try{const result=await api.appReportNotices();if(alive){setReports(result.reports);setError(false)}}
+   try{const result=await api.appReportNotices();if(alive){if(!Array.isArray(result.reports)){setError(true);return}setReports(result.reports);setError(false)}}
    catch{if(alive)setError(true)}
    finally{inFlight=false}
   }

@@ -58,6 +58,7 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventI
    idempotency_key:await eventKey(orderId,kind,broadcastBatch===undefined?eventId:'broadcast:'+eventId+':'+broadcastBatch),
    target_channel:'push',
    ...(env.QA_ANDROID_ORDER_PUSH==='true'?{isAndroid:true,existing_android_channel_id:'dvolada-orders-v1',android_visibility:0,priority:10}:{}),
+   ...(env.QA_COURIER_WEB_PUSH==='true'&&env.QA_ANDROID_ORDER_PUSH==='true'&&useAlias&&role==='courier'&&kind==='courier_assigned'?{isAnyWeb:true}:{}),
    headings:{en:titles[kind],es:titles[kind]},
    contents:{en:'Open Dvolada to check your order.',es:useAlias?'Abrí Dvolada para consultar el estado.':'Pedido '+orderNumber+'. Consultá su estado en Dvolada.'},
    data:useAlias?{type:kind}:{type:kind,orderId},

@@ -1,0 +1,7 @@
+# Pruebas: configuración de Repartidores
+
+Append the wrapper after the active Worker code, keeping every current binding, attached asset, and handler. Replace only the existing terminal `export default [expression];` with `const __dvCourierSettingsBase=[expression];` and then append `export default __dvCourierSettings(__dvCourierSettingsBase);`. The wrapper intentionally gates both the QA hostname and binding and rejects beta. Do not deploy this branch wholesale. It is a standalone overlay on the latest immutable active snapshot, not a replacement for that snapshot.
+
+On an authorized courier, the bottom nav becomes Entregas / Historial / Configuración. Settings reuses theme, push permission, session management and sign-out from the app. It does not enable push if the server has not configured it; on iOS 15 in-app updates are distinct from Web Push notifications on the lock screen. For supported iOS, Safari users must add to Home Screen and open it from there.
+
+QA: check iOS 15 Safari at 390px, installed iOS 16.4+ Web Push, and Android APK; present courier only, customer/restaurant/public unchanged; Escape and focus return; theme and notification click delegates; sessions and sign-out; never opens other account role; check no new periodic requests, and that receiving and accepting deliveries continue normally. Verify base Worker zone/account and last published version before deploy.

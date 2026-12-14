@@ -10,14 +10,14 @@ export default function AutoCourierOffer({order,restaurantId,api,busy,offline,ru
   inFlight.current=true;
   try{
    const result=await run(()=>api.assignAvailableCourier(restaurantId,order,key));
-   if(result?.order?.courierResponse==='offered'){
+   if(result?.broadcast||result?.order?.courierResponse==='offered'){
     retry.current=null;
-    onSent();
+    onSent(result);
    }
   }finally{inFlight.current=false}
  }
  return <div className="dvl-stack">
   <button type="button" className="dvl-action" disabled={busy||offline} onClick={offer}>Ofrecer a disponibles</button>
-  <small>Se ofrece a un repartidor con cupo. Él decide si acepta.</small>
+  <small>En Pruebas, todos los repartidores disponibles con cupo pueden verla. El primero en tomarla se queda con el pedido.</small>
  </div>;
 }

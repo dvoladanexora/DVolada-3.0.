@@ -1007,7 +1007,7 @@ export default function LiveApp({CustomerHome,audience}){
       {canManage&&o.status==='Listo'&&o.deliveryMethod==='pickup'&&<Action disabled={busy||offline} onClick={()=>action(()=>api.restaurantStatus(selectedRestaurantId,o,'Entregado',newKey()))}>Entregar en mostrador</Action>}
       {canManage&&dispatchable(o)&&
        <div className="dvl-stack"><AutoCourierOffer order={o} restaurantId={selectedRestaurantId} api={api} busy={busy} offline={offline} run={run}
-        onSent={()=>setStatus('Oferta enviada. Esperá a que el repartidor la acepte.')}/>
+        onSent={result=>setStatus(result?.broadcast?(result.eligibleCount?'Pedido abierto. Se avisará a los repartidores disponibles.':'Pedido abierto. No había repartidores disponibles para avisar.'):'Oferta enviada. Esperá a que el repartidor la acepte.')}/>
        <div className="dvl-assign"><label>Elegir repartidor<select value={courierChoice[o.id]||''} onChange={e=>setCourierChoice(x=>({...x,[o.id]:e.target.value}))}>
         <option value="">Seleccioná repartidor</option>{couriers.map(c=><option key={c.id} value={c.id}>{c.name} ({c.active_orders}/{c.max_orders})</option>)}</select></label>
        <Action kind="secondary" disabled={busy||offline||!courierChoice[o.id]} onClick={()=>action(()=>api.assignCourier(selectedRestaurantId,o,courierChoice[o.id],newKey()))}>Asignar manualmente</Action></div></div>}

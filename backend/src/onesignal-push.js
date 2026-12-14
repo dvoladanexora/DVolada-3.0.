@@ -18,7 +18,7 @@ async function eventKey(orderId, kind, eventId){
  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
-export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventId,kind,orderNumber,orderId,fetcher=fetch}={}){
+export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventId,kind,orderNumber,orderId,broadcastBatch,fetcher=fetch}={}){
  if(env.PUSH_NOTIFICATIONS_ENABLED!=='true')return {sent:false,reason:'disabled'};
  if(!env.ONESIGNAL_APP_ID||!env.ONESIGNAL_REST_API_KEY)return {sent:false,reason:'unconfigured'};
  if(!UUID.test(env.ONESIGNAL_APP_ID))throw new Error('Invalid OneSignal app configuration');
@@ -33,6 +33,8 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventI
    values.some(id=>typeof id!=='string'||!(useAlias?id.startsWith(prefix)&&UUID.test(id.slice(prefix.length)):UUID.test(id))))
   throw new Error('Invalid authorized subscriptions');
  if(useAlias&&(!Number.isSafeInteger(eventId)||eventId<1))throw new Error('Invalid event ID');
+ if(broadcastBatch!==undefined&&(!useAlias||role!=='courier'||kind!=='courier_assigned'||
+   !Number.isSafeInteger(broadcastBatch)||broadcastBatch<0))throw new Error('Invalid broadcast batch');
  const ids=[...new Set(values)];
  const audience=useAlias?{include_aliases:{external_id:ids}}:{include_subscription_ids:ids};
  const titles={
@@ -53,14 +55,14 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventI
   body:JSON.stringify({
    app_id:env.ONESIGNAL_APP_ID,
    ...audience,
-   idempotency_key:await eventKey(orderId,kind,eventId),
+   idempotency_key:await eventKey(orderId,kind,broadcastBatch===undefined?eventId:'broadcast:'+eventId+':'+broadcastBatch),
    target_channel:'push',
    ...(env.QA_ANDROID_ORDER_PUSH==='true'?{isAndroid:true,existing_android_channel_id:'dvolada-orders-v1',android_visibility:0,priority:10}:{}),
    headings:{en:titles[kind],es:titles[kind]},
    contents:{en:'Open Dvolada to check your order.',es:useAlias?'Abrí Dvolada para consultar el estado.':'Pedido '+orderNumber+'. Consultá su estado en Dvolada.'},
    data:useAlias?{type:kind}:{type:kind,orderId},
    ...(useAlias?{web_url:'https://dvolada-qa.dvoladanexora.workers.dev'+QA_WEB_ENTRY[role]}:{}),
-   ttl:3600
+   ttl:broadcastBatch===undefined?3600:900
   })
  });
  if(!response.ok){

@@ -8,6 +8,7 @@ const activeMembership=`FROM restaurant_memberships m JOIN restaurants r ON r.id
   AND r.plan IN ('ONLINE','PLUS') AND r.subscription_status='active'`;
 
 export async function offerToAvailableCourier(req,env,actor,access,orderId){
+ if(qaCourierBroadcast(req,env))return broadcastAvailableCourier(req,env,actor,access,orderId);
  requireStaff(access.staff_role,['owner','manager']);
  const body=await readJson(req,1024);
  requireKeys(body,['expectedVersion']);
@@ -65,4 +66,43 @@ export async function offerToAvailableCourier(req,env,actor,access,orderId){
  if(!current)throw new ApiError(404,'ORDER_NOT_FOUND');
  if(current.version!==expectedVersion||!current.eligible)throw new ApiError(409,'ORDER_CHANGED');
  throw new ApiError(409,'NO_COURIER_AVAILABLE');
+}
+
+export function qaCourierBroadcast(req,env){
+ return env.QA_COURIER_BROADCAST==='true'&&!env.BETA_DB&&!env.DVOLADA_BETA_HOST
+  && env.DVOLADA_QA_HOST==='dvolada-qa.dvoladanexora.workers.dev'
+  && new URL(req.url).origin==='https://dvolada-qa.dvoladanexora.workers.dev';
+}
+const claimable=`o.delivery_method='delivery' AND o.status IN ('Aceptado','Preparando','Listo')
+ AND o.courier_id IS NULL AND o.courier_response='unassigned'`;
+async function broadcastAvailableCourier(req,env,actor,access,orderId){
+ requireStaff(access.staff_role,['owner','manager']);
+ const body=await readJson(req,1024);requireKeys(body,['expectedVersion']);
+ const version=requireInteger(body.expectedVersion,1,2147483646,'expectedVersion');
+ const id=requireUuid(orderId,'orderId'), restaurantId=access.restaurantId, key=idempotencyKey(req);
+ const hash=await sha256(JSON.stringify({action:'broadcast-available',id,restaurantId,version}));
+ const lookup=()=>env.DB.prepare(`SELECT b.id,b.actor_id,b.request_key,b.request_hash,b.expected_version,b.order_id,
+ (SELECT COUNT(*) FROM courier_broadcast_recipients rr WHERE rr.broadcast_id=b.id) AS recipients
+ FROM courier_broadcasts b JOIN online_orders o ON o.id=b.order_id
+ WHERE o.restaurant_id=? AND (b.order_id=? OR (b.actor_id=? AND b.request_key=?))
+ AND EXISTS(SELECT 1 ${activeMembership})
+ ORDER BY (b.actor_id=? AND b.request_key=?) DESC LIMIT 1`)
+ .bind(restaurantId,id,actor.userId,key,restaurantId,actor.userId,actor.userId,key).first();
+ const result=(row,replayed)=>{
+  if(row.actor_id===actor.userId&&row.request_key===key&&row.request_hash!==hash)
+   throw new ApiError(409,'IDEMPOTENCY_KEY_REUSED');
+  return {order:{id:row.order_id,version:row.expected_version,courierResponse:'unassigned'},
+   broadcast:true,eligibleCount:row.recipients,replayed};
+ };
+ const prior=await lookup();if(prior)return result(prior,true);
+ const inserted=await env.DB.prepare(`INSERT INTO courier_broadcasts(order_id,actor_id,expected_version,request_key,request_hash)
+ SELECT o.id,?,?,?,? FROM online_orders o
+ WHERE o.id=? AND o.restaurant_id=? AND o.version=? AND ${claimable}
+   AND EXISTS(SELECT 1 ${activeMembership})
+ ON CONFLICT DO NOTHING RETURNING id`)
+ .bind(actor.userId,version,key,hash,id,restaurantId,version,restaurantId,actor.userId).first();
+ const recorded=await lookup();if(recorded)return result(recorded,!inserted);
+ const current=await env.DB.prepare(`SELECT 1 FROM online_orders o WHERE o.id=? AND o.restaurant_id=?
+ AND EXISTS(SELECT 1 ${activeMembership})`).bind(id,restaurantId,restaurantId,actor.userId).first();
+ throw new ApiError(current?409:404,current?'ORDER_CHANGED':'ORDER_NOT_FOUND');
 }

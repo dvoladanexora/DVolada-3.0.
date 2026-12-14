@@ -241,7 +241,12 @@ export async function takeCourierOrder(req,env,actor,orderId){
    env.DB.prepare(`INSERT INTO order_assignments(id,order_id,restaurant_id,actor_id,courier_id,request_key,request_hash,expected_version)
     SELECT ?,o.id,o.restaurant_id,?,?,?,?,? FROM online_orders o
     WHERE o.id=? AND ${availableDelivery} AND EXISTS(
-     SELECT 1 FROM users u WHERE u.id=? AND u.status='active' AND u.admin_locked=0
+     SELECT 1 FROM users u JOIN courier_profiles c ON c.user_id=u.id
+     WHERE u.id=? AND u.status='active' AND u.admin_locked=0 AND u.account_role='courier'
+      AND c.active=1 AND c.available=1 AND (SELECT COUNT(*) FROM online_orders w
+       WHERE w.courier_id=c.user_id AND w.status NOT IN ('Entregado','Cancelado','Rechazado')
+       AND (w.courier_response='accepted' OR (w.courier_response='offered' AND w.courier_offer_expires_at>unixepoch())))
+       < min(c.max_active_orders,2)
     )`).bind(crypto.randomUUID(),actor.userId,actor.userId,key,hash,version,id,actor.userId),
    env.DB.prepare(`INSERT INTO courier_offer_responses(id,order_id,courier_id,request_key,request_hash,expected_version,action)
     SELECT ?,order_id,courier_id,request_key,request_hash,expected_version+1,'accept'

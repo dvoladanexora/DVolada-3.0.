@@ -1,0 +1,17 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {build} from 'esbuild';
+import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+const flags=Object.fromEntries(process.argv.slice(2).reduce((out,value,i,args)=>i%2?out:[...out,[value,args[i+1]]],[]));
+if(!flags['--source']||!flags['--out'])throw Error('Provide --source and --out');
+const base=await readFile(flags['--source'],'utf8'),match=[...base.matchAll(/export\{([\w$]+) as default\};/g)];
+if(match.length!==1)throw Error('Expected exactly one bundled default export');
+if(base.includes('__dvoladaNativeEntry'))throw Error('Native layer already present; inspect before updating');
+const ui=await readFile('src/native-control-ui.js','utf8');
+const wrapper=await build({stdin:{contents:`import {controlNativeAuth,isNativeControlPath} from './backend/src/control-native-auth.js';const ui=${JSON.stringify(ui)};export function wrap(base){return {...base,async fetch(req,env,ctx){const url=new URL(req.url);if(isNativeControlPath(url.pathname))return controlNativeAuth(req,env,base,ctx);if(req.method==='GET'&&url.pathname==='/native/v1.0.3/control-access.js')return new Response(ui,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}});const response=await base.fetch(req,env,ctx);if(req.method==='GET'&&/^\\/cuenta\\/?$/.test(url.pathname)&&url.searchParams.get('panel')==='control'&&response.headers.get('Content-Type')?.startsWith('text/html')){let body=response.body;if(response.headers.get('Content-Encoding')==='gzip')body=body.pipeThrough(new DecompressionStream('gzip'));const text=await new Response(body).text(),headers=new Headers(response.headers);headers.delete('Content-Encoding');headers.delete('Content-Length');headers.delete('ETag');headers.set('Cache-Control','no-cache');return new Response(text.replace('</head>','<script defer src="/native/v1.0.3/control-access.js"></script></head>'),{status:response.status,headers})}return response}}}`,resolveDir:process.cwd()},bundle:true,format:'iife',globalName:'__dvoladaNativeEntry',minify:true,write:false});
+const exportStatement=match[0][0],baseObject=match[0][1];
+const output=base.replace(exportStatement,'const __dvoladaNativeBase='+baseObject+';')+'\n'+wrapper.outputFiles[0].text+'\nexport default __dvoladaNativeEntry.wrap(__dvoladaNativeBase);\n';
+if(gzipSync(output).byteLength>3*1024*1024)throw Error('Worker exceeds conservative size budget');
+await writeFile(flags['--out'],output);
+await writeFile(flags['--out']+'.json',JSON.stringify({baseSha256:createHash('sha256').update(base.trimEnd()).digest('hex'),outputSha256:createHash('sha256').update(output).digest('hex'),existingApiPreserved:true,changedExport:exportStatement,compressedBytes:gzipSync(output).byteLength},null,2)+'\n');
+console.log('Native Control adapter packaged; existing API body preserved.');

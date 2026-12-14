@@ -32,6 +32,7 @@ import {inviteOwner} from './privileged-access.js';
 import {changeRestaurantCookie,restaurantEmailAuthenticate,restaurantEmailIdentity} from './restaurant-email-access.js';
 import {staffAccess,staffAuthenticate} from './staff-access.js';
 import {settlements,settlementRule,requireSettlementStaff} from './restaurant-settlements.js';
+import {customerDestinations} from './delivery-destination.js';
 import {favorites,clientProfile,conversation,orderClaim} from './client-workspace.js';
 
 async function route(req,env){
@@ -223,6 +224,9 @@ async function route(req,env){
  const favorite=/^\/api\/v1\/customer\/favorites\/([0-9a-f-]+)$/i.exec(path);
  if(path==='/api/v1/customer/favorites'&&method==='GET'||favorite&&method==='PATCH')
   return favorites(req,env,actor,favorite?.[1]);
+ if(path==='/api/v1/customer/destinations'&&['GET','POST'].includes(method))return customerDestinations(req,env,actor);
+ const savedDestination=/^\/api\/v1\/customer\/destinations\/([0-9a-f-]{36})$/i.exec(path);
+ if(savedDestination&&method==='DELETE')return customerDestinations(req,env,actor,savedDestination[1]);
  if(path==='/api/v1/customer/profile'&&['GET','PATCH'].includes(method))return clientProfile(req,env,actor);
  if(method==='GET'&&path==='/api/v1/customer/flash')
   return respond(req,env,200,env.QA_FLASH==='true'?await flashCatalogue(env,actor):{campaigns:[]});

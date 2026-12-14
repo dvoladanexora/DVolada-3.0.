@@ -13,14 +13,14 @@ export function validateApiOrigin(value){
 export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null,controlAccess=false,restaurantAccess=false,fetchImpl=fetch}){
  const origin=validateApiOrigin(baseUrl);
  if(typeof getSessionToken!=='function')throw Error('Session provider required');
- async function request(path,{method='GET',body,auth=true,cookie=false,restaurantId,key,signal}={}){
+ async function request(path,{method='GET',body,auth=true,cookie=false,restaurantId,key,signal,publicAffiliation=false}={}){
   const token=auth?getSessionToken():null;
   const account=auth&&!token?getClientAccount():null;
   if(auth&&!token&&!account&&!cookie&&!controlAccess)throw new LiveApiError('SESSION_REQUIRED',401);
   const headers={Accept:'application/json'};
   if(body!==undefined)headers['Content-Type']='application/json';
   if(controlAccess&&auth)headers['X-Dvolada-Admin']='1';
-  if(restaurantAccess)headers['X-Dvolada-Restaurant']='1';
+  if(restaurantAccess&&!publicAffiliation)headers['X-Dvolada-Restaurant']='1';
   if(token&&!controlAccess)headers.Authorization='Bearer '+token;
   if(account)headers['X-Client-Account']=account;
   if(restaurantId)headers['X-Restaurant-ID']=restaurantId;
@@ -42,7 +42,7 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   },
   appReports:filters=>request('/api/v1/admin/control/app-reports?'+new URLSearchParams(filters)),
   updateAppReport:(id,body)=>request('/api/v1/admin/control/app-reports/'+s(id),{method:'PATCH',body}),
-  submitRestaurantApplication:(body,key)=>request('/api/v1/restaurant-applications',{auth:false,method:'POST',body,key}),
+  submitRestaurantApplication:(body,key)=>request('/api/v1/restaurant-applications',{auth:false,method:'POST',body,key,publicAffiliation:true}),
   applicationCounts:()=>request('/api/v1/admin/application-counts'),
   restaurantApplications:(after='')=>request('/api/v1/admin/restaurant-applications?'+new URLSearchParams({after})),
   decideRestaurantApplication:(id,body)=>request('/api/v1/admin/restaurant-applications/'+s(id),{method:'PATCH',body}),
@@ -156,6 +156,9 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   rejectCourierApplication:(userId,createdAt)=>request('/api/v1/admin/courier-applications/reject',{method:'POST',body:{userId,createdAt}}),
   courierApplications:(after='')=>request('/api/v1/admin/courier-applications?'+new URLSearchParams({after})),
   courierOrders:()=>request('/api/v1/courier/orders'),
+  customerDestinations:()=>request('/api/v1/customer/destinations'),
+  saveCustomerDestination:body=>request('/api/v1/customer/destinations',{method:'POST',body}),
+  deleteCustomerDestination:id=>request('/api/v1/customer/destinations/'+s(id),{method:'DELETE'}),
   customerOrderLocation:(id,signal)=>request('/api/v1/customer/orders/'+s(id)+'/location',{signal}),
   shareCourierLocation:(id,body)=>request('/api/v1/courier/orders/'+s(id)+'/location',{method:'POST',body}),
   stopCourierLocation:id=>request('/api/v1/courier/orders/'+s(id)+'/location',{method:'DELETE'}),

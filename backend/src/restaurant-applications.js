@@ -8,8 +8,8 @@ export async function submitRestaurantApplication(req,env){
  const business=requireText(body.business,2,120,'business'),owner=requireText(body.owner,2,80,'owner');
  const location=requireText(body.location,3,180,'location'),type=requireText(body.type,2,60,'type');
  const email=canonicalRestaurantEmail(body.email),notes=requireText(body.notes??'',0,400,'notes');
- if(!/^\+504[0-9]{8}$/.test(body.phone)||
-  !['ONLINE','LOCAL','PLUS'].includes(body.plan))throw new ApiError(400,'INVALID_INPUT');
+ if(typeof body.phone!=='string'||!/^\+504[0-9]{8}$/.test(body.phone))throw new ApiError(400,'INVALID_APPLICATION_PHONE');
+ if(!['ONLINE','LOCAL','PLUS'].includes(body.plan))throw new ApiError(400,'INVALID_APPLICATION_PLAN');
  const id=idempotencyKey(req),ip=req.headers.get('cf-connecting-ip')||'unknown';
  const bucket=Math.floor(Date.now()/600000);
  const source=await hmacHex(env.SESSION_PEPPER,'affiliate-application:v1:'+ip);

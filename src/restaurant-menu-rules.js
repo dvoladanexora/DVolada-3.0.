@@ -71,17 +71,19 @@ export function readPhotoAsThumbnail(file,maxBytes=MENU_IMAGE_LIMIT){
  if(!file||!validImageMime.has(file.type)||!Number.isSafeInteger(file.size)
   ||file.size<1||file.size>MAX_MENU_IMAGE_FILE)
   return Promise.reject(Error('Elegí una foto JPG, PNG o WebP de máximo 5 MB.'));
- if(typeof document==='undefined'||typeof URL==='undefined'||!URL.createObjectURL)
+ if(typeof document==='undefined'||typeof FileReader==='undefined'||typeof Image==='undefined')
   return Promise.reject(Error('Este navegador no permite procesar la foto.'));
  return new Promise((resolve,reject)=>{
-  const src=URL.createObjectURL(file),img=new Image();
+  const reader=new FileReader(),img=new Image();
   let completed=false;
   const done=(error,value)=>{
    if(completed)return;
    completed=true;
    clearTimeout(timeout);
    img.onload=null;img.onerror=null;
-   try{URL.revokeObjectURL(src)}catch{}
+   reader.onload=null;reader.onerror=null;reader.onabort=null;
+   if(reader.readyState===1)try{reader.abort()}catch{}
+   img.removeAttribute('src');
    if(error)reject(error);else resolve(value);
   };
   // Evita que un archivo de imagen dañado deje colgado el editor.
@@ -113,6 +115,16 @@ export function readPhotoAsThumbnail(file,maxBytes=MENU_IMAGE_LIMIT){
    }catch(error){done(error)}
   };
   img.onerror=()=>done(Error('No se pudo leer la fotografía.'));
-  img.src=src;
+  reader.onerror=()=>done(Error('No se pudo abrir el archivo. Probá seleccionarlo desde la Galería o Archivos.'));
+  reader.onabort=()=>done(Error('Se canceló la lectura de la fotografía.'));
+  reader.onload=()=>{
+   if(completed)return;
+   const data=reader.result;
+   if(typeof data!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(data))
+    return done(Error('Elegí un archivo JPG, PNG o WebP válido.'));
+   // The app allows data: photos. Blob URLs are not allowed by the Worker CSP.
+   img.src=data;
+  };
+  try{reader.readAsDataURL(file)}catch{done(Error('No se pudo abrir el archivo. Probá seleccionarlo desde la Galería o Archivos.'));}
  });
 }

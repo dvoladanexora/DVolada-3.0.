@@ -1,3 +1,4 @@
+import {restaurantApplicationError} from './restaurant-application-error.js';
 import {visiblePoll} from './request-budget.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {activationError,RestaurantActivationCode} from './RestaurantActivation.jsx';
@@ -16,16 +17,16 @@ export function RestaurantApplicationForm({api,offline=false}){
   try{
    await api.submitRestaurantApplication(payload,key.current);
    form.reset();pending.current=null;
-   setMessage('Solicitud recibida. Dvolada se comunicará con vos.');
+   setMessage('Solicitud procesada. Si ya habías enviado una, no necesitás volver a enviarla. Dvolada revisará tu solicitud.');
   }catch(error){
-   setMessage(error.status===429?'Se alcanzó el límite de solicitudes. Intentá más tarde.':'No se confirmó el envío. Revisá los datos y reintentá.');
+   setMessage(restaurantApplicationError(error));
   }finally{setBusy(false)}
  }
  return <form className="surface affiliate-form" onSubmit={submit}>
   <h2>Solicitar afiliación</h2>
   <label>Nombre del negocio<input name="business" required minLength={2} maxLength={120}/></label>
   <label>Nombre del propietario<input name="owner" autoComplete="name" required minLength={2} maxLength={80}/></label>
-  <label>Teléfono o WhatsApp (+504)<input name="phone" autoComplete="tel-national" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} required/></label>
+  <label>Teléfono o WhatsApp (+504)<input name="phone" autoComplete="tel-national" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} title="Ingresá solo los 8 dígitos, sin +504" required/></label>
   <label>Correo electrónico<input name="email" autoComplete="email" type="email" required maxLength={180}/></label>
   <label>Ubicación<input name="location" required minLength={3} maxLength={180}/></label>
   <label>Tipo de negocio<input name="type" required minLength={2} maxLength={60}/></label>

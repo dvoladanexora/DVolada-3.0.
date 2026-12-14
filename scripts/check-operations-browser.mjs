@@ -71,7 +71,8 @@ try{
    return route.fulfill({json:data});
   });
   await page.goto('http://127.0.0.1:4184/cuenta');
-  await page.locator('.dvl-shortcuts').waitFor();
+  if(role==='owner')await page.getByRole('navigation',{name:'Secciones de Restaurante Cloud'}).waitFor();
+  else if(role!=='platform_admin')await page.locator('.dvl-shortcuts').waitFor();
   const title={owner:'Restaurante',kitchen:'Cocina',courier:'Repartidor',platform_admin:'Centro de Control'}[role];
   await page.getByRole('heading',{level:1,name:title,exact:true}).waitFor();
   if(role==='kitchen')await page.locator('.dv-kitchen-lane-preparing').waitFor();
@@ -88,9 +89,11 @@ try{
   }
   if(role==='owner'){
    const nav=page.getByRole('navigation',{name:'Secciones de Restaurante Cloud'});
+   assert.equal(await page.locator('.dvl-shortcuts').count(),0);
+   assert.deepEqual((await nav.getByRole('button').allTextContents()).slice(0,4),['Pedidos','Menú','Caja','Configuración']);
    await nav.getByRole('button',{name:'Cocina',exact:true}).click();
    await page.locator('.dv-kitchen-lane-preparing').waitFor();
-   await nav.getByRole('button',{name:'Perfil y personal',exact:true}).click();
+   await nav.getByRole('button',{name:'Configuración',exact:true}).click();
    await page.getByRole("heading",{name:"Perfil del restaurante",exact:true}).waitFor({timeout:5000});
    for(const label of ['Logo del restaurante','Portada del restaurante']){
     await page.getByLabel(label,{exact:true}).setInputFiles({name:'brand.png',mimeType:'image/png',buffer:brandPhoto},{timeout:6000});

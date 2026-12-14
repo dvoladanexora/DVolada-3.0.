@@ -186,6 +186,7 @@ export default function LiveApp({CustomerHome,audience}){
  const [restaurantTab,setRestaurantTab]=useState('active'),[historyCursor,setHistoryCursor]=useState(null),[nextHistory,setNextHistory]=useState(null);
  const [orderNote,setOrderNote]=useState(''),[printReceipt,setPrintReceipt]=useState(false);
  const [phone,setPhone]=useState('');
+ const [destination,setDestination]=useState(null);
  const [deliveryAddress,setDeliveryAddress]=useState(''),[deliveryMethod,setDeliveryMethod]=useState('delivery');
  const [orders,setOrders]=useState([]),[selectedRestaurantId,setSelectedRestaurantId]=useState('');
  const [orderDetail,setOrderDetail]=useState(null);
@@ -233,7 +234,7 @@ export default function LiveApp({CustomerHome,audience}){
   setCart([]);setCartRestaurantId('');setShoppingRestaurant('');setProducts([]);setCatalogTerm('');
   setOptionsByProduct({});setAppliedCoupon(null);setCouponText('');
   setPendingKey(null);setReplaceCart(null);setDeliveryMethod('delivery');
-  setSelectedPin(null);setCourierProfile(null);setAvailableOrders([]);setPhone('');setDeliveryAddress('');setOrderNote('');
+  setSelectedPin(null);setCourierProfile(null);setAvailableOrders([]);setPhone('');setDeliveryAddress('');setDestination(null);setOrderNote('');
   setStaffCredential(null);setPushEnabled(false);setRefreshWarning('');setStatus('');
  },[audienceShell]);
  const openSession=useCallback((me,clientAccount=false)=>{
@@ -528,20 +529,21 @@ export default function LiveApp({CustomerHome,audience}){
   if(!sessionRef.current)return;
   writeCart(cartAccount,{items:[]});
   setAppliedCoupon(null);setCouponText('');setFlashSelection(null);setPendingKey(null);setCart([]);setCartRestaurantId('');setProducts([]);setShoppingRestaurant('');
-  setOrderNote('');setSelectedPin(null);
+  setOrderNote('');setDestination(null);setSelectedPin(null);
   setStatus(qaView?'Pedido de prueba confirmado.':'Pedido confirmado.');
   load().catch(e=>{if(!handleSessionError(e))setRefreshWarning('Actualizá la lista para ver el pedido.')});
  }
  async function checkout(){
   if(!cartRestaurantId||!cart.length||!cartAccount||checkoutInFlight.current||busy||offline||!restaurant)return;
   if(flashSelection&&!activeFlash)return setError('Revisá la promoción Flash antes de confirmar.');
-  if(deliveryMethod==='delivery'&&deliveryAddress.trim().length<8)return setError('Ingresá una dirección completa.');
+  if(deliveryMethod==='delivery'&&!destination&&deliveryAddress.trim().length<8)return setError('Ingresá una dirección o confirmá un pin para la entrega.');
   if(!/^[0-9]{8}$/.test(phone))return setError('Ingresá los ocho dígitos del teléfono.');
   const key=pendingKey||newKey();
   checkoutInFlight.current=true;
   writeCart(cartAccount,{restaurantId:cartRestaurantId,items:cart,pendingKey:key,coupon:appliedCoupon,flash:flashSelection});
   setPendingKey(key);
   const intent={restaurantId:cartRestaurantId,deliveryMethod,deliveryAddress,phone:'+504'+phone,
+   ...(deliveryMethod==='delivery'&&destination?{deliveryDestination:destination}:{}),
    expectedTotalMinor:subtotal+fee-discount,
    ...(orderNote.trim()?{note:orderNote.trim()}:{}),
    ...(appliedCoupon?{coupon:appliedCoupon.code}:{}),
@@ -682,7 +684,8 @@ export default function LiveApp({CustomerHome,audience}){
    trackingView:tracking?order=>duringRoute(order)?<CustomerLocation api={api} orderId={order.id} offline={offline}/>:null:null,
    transferView:commercial?order=><OrderTransfer api={api} order={order} offline={offline}/>:null,
    cart,restaurantId:cartRestaurantId,restaurant,restaurants,orders,subtotal,fee,discount,money:price,
-   busy,offline,pendingKey,replaceCart,deliveryMethod,setDeliveryMethod,phone,setPhone,deliveryAddress,setDeliveryAddress,
+   busy,offline,pendingKey,replaceCart,deliveryMethod,setDeliveryMethod,phone,setPhone,deliveryAddress,setDeliveryAddress,destination,setDestination,
+   loadDestinations:()=>api.customerDestinations(),saveDestination:body=>api.saveCustomerDestination(body),deleteDestination:id=>api.deleteCustomerDestination(id),
    eligibleFlash,activeFlash,flashSelection,couponText,orderNote,setOrderNote,error,checkout,recoverCheckout,
    changeDraft,favoriteIds,toggleFavorite,flashOffers:offline?[]:flashOffers,
    quantity:(id,delta)=>{if(pendingKey||busy||offline)return;setCart(current=>{const item=current.find(p=>p.productId===id);return item?updateQuantity(current,item,delta):current});resetDiscount()},
@@ -714,7 +717,7 @@ export default function LiveApp({CustomerHome,audience}){
    </div>
   </header>:<header className="dvl-header"><div className="dvl-brand"><img className="dvl-official-logo" src={import.meta.env.BASE_URL+'logo.png'} alt="Dvolada" /><div><strong>Dvolada</strong><small>{audienceShell?.name||'Pedí fácil, que te llega de volada'}</small></div></div>
    <div className="dvl-head-actions">{(audience==='restaurant'||audience==='courier')&&<InstallWorkspace/>}{(!audienceShell||audience==='customer')&&<a className="dvl-action secondary" href={audienceShell?.home||'/'}>Inicio</a>}<label className="dvl-theme">Tema<select aria-label="Tema visual" value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Automático</option></select></label>{session&&<span>{session.user.displayName}</span>}{session&&<Action kind="secondary" disabled={busy||offline} onClick={()=>logout()}><LogOut size={15}/> Salir</Action>}</div></header>}
-  {adminMode?<ControlNavigation api={api} offline={offline} section={controlSection} setSection={selectControlSection} flash={flashEnabled} commercial={commercial}/>:workspace&&<nav className="dvl-shortcuts" aria-label="Navegación principal">{shortcuts.map(([label,Icon,action])=>
+  {adminMode?<ControlNavigation api={api} offline={offline} section={controlSection} setSection={selectControlSection} flash={flashEnabled} commercial={commercial}/>:workspace&&!(scope==='restaurant'&&canManage)&&<nav className="dvl-shortcuts" aria-label="Navegación principal">{shortcuts.map(([label,Icon,action])=>
    <button type="button" key={label} onClick={action}><Icon size={20} aria-hidden="true"/>{label}</button>)}</nav>}
   <main className="dvl-main">
   <div className="dvl-intro"><span className="dvl-kicker">NEXORA SYSTEMS · DVOLADA ONLINE</span>
@@ -876,9 +879,9 @@ export default function LiveApp({CustomerHome,audience}){
     <section className="dvl-panel" id="negocio"><div className="dvl-row"><h2>{kitchenRole?'Pantalla de cocina':cashRole?'Caja del restaurante':'Centro de pedidos'}</h2><label>Negocio<select value={selectedRestaurantId}
      onChange={e=>{setBoard('active');setOrderDetail(null);setSupport(null);setOrders([]);setManageProducts([]);setRestaurantCapabilities(null);setCouriers([]);setEditPrices({});setCourierChoice({});setSelectedRestaurantId(e.target.value)}}>{session.restaurants?.map(r=><option key={r.restaurant_id} value={r.restaurant_id}>{r.name}</option>)}</select></label></div>
      {canManage&&<nav className="dvl-restaurant-nav" aria-label="Secciones de Restaurante Cloud">
-      {Object.entries({active:['Pedidos activos',Package],kitchen:['Cocina',ChefHat],history:['Historial',History],menu:['Menú',BookOpen],settings:['Perfil y personal',Settings],cash:['Caja y ventas',Wallet],...(commercial?{settlements:['Liquidaciones',Receipt]}:{})}).map(([tab,[label,Icon]])=>
+      {Object.entries({active:['Pedidos',Package],menu:['Menú',BookOpen],cash:['Caja',Wallet],settings:['Configuración',Settings],kitchen:['Cocina',ChefHat],history:['Historial',History],...(commercial?{settlements:['Liquidaciones',Receipt]}:{})}).map(([tab,[label,Icon]])=>
        <button type="button" key={tab} aria-pressed={restaurantTab===tab} disabled={busy} className={'dvl-action '+(restaurantTab===tab?'':'secondary')}
-        onClick={()=>setBoard(tab)}><Icon size={18} aria-hidden="true"/>{label}</button>)}
+        onClick={sectionAction(setBoard,tab,'negocio')}><Icon size={18} aria-hidden="true"/>{label}</button>)}
      </nav>}
      {canManage&&restaurantTab==='active'&&<Action onClick={()=>setBoard('menu')} disabled={busy}>Subir comida</Action>}
      {kitchenRole&&<p>Comandas aceptadas, de la más antigua a la reciente.</p>}

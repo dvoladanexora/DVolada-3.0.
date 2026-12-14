@@ -72,6 +72,7 @@ export async function drainQaControlReportPush(env,fetcher=fetch){
      method:'POST',signal:AbortSignal.timeout(8000),
      headers:{Authorization:'Key '+env.QA_ONESIGNAL_REST_API_KEY,'Content-Type':'application/json'},
      body:JSON.stringify({app_id:signedApp(env),target_channel:'push',
+      isAndroid:true,existing_android_channel_id:'dvolada-control-app-reports-v1',android_visibility:0,priority:10,
       include_aliases:{external_id:targets},idempotency_key:job.report_id,
       headings:{en:'New app report',es:'Nuevo reporte de fallo'},
       contents:{en:'Open Dvolada Control to review it.',es:'Abrí Dvolada Control para revisarlo.'},

@@ -13,3 +13,11 @@ dist/
 
 /online-release/
 /public/branding/v1.0.2/*.webp
+/mobile-push-android/.gradle/
+/mobile-push-android/build/
+/mobile-push-android/app/build/
+/mobile-push-android/app/google-services.json
+/mobile-push-android/app/src/control/
+/mobile-push-android/app/src/customer/
+/mobile-push-android/app/src/restaurant/
+/mobile-push-android/app/src/courier/

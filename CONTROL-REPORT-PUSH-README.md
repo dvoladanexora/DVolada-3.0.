@@ -1,7 +1,34 @@
 # Dvolada Control report push — QA only
 Baseline for native files: Work commit d1fc4fdf44694ed2d61d9afced103ef6e4836a85.
 Backend test base: combined Pruebas location/reports preview 3710a2bacb8301d616edeed130031d36c5dc728b.
-No cloud, app, or credential change was made.
+
+2026-12-14 continuation (Pruebas only):
+- Registered hn.nexora.dvoladacontrol in dvolada-pruebas. Firebase app ID:
+  1:983581976667:android:f50061d76b9fec7762377e.
+- Created the approved OneSignal QA REST key and stored it only in the
+  QA_ONESIGNAL_REST_API_KEY secret of dvolada-qa. Never include its value here.
+- Applied migration 0045 and wrapped the current live QA worker without
+  rebuilding its published UI, preserving the transparent logos and report bell.
+  QA_CONTROL_REPORT_PUSH_ENABLED remains false pending the final Firebase build
+  and physical-phone pilot. Order push and the other three APKs are unchanged.
+- Added the Control-only Fallos de apps channel (sound, vibration, high importance,
+  private lockscreen visibility). Provider payload selects that existing channel,
+  Android only, generic content, and the report UUID for idempotency.
+- Initial Control-only compilation passed and matched the original 1.0.3 signing
+  certificate. It is NOT the final push APK: Firebase public client configuration
+  download repeatedly timed out in the cloud browser and the CLI has no login.
+  Obtain google-services.json from the registered Control app, then rebuild with
+  DVOLADA_FIREBASE_CLIENT_CONFIG. Release assembly now requires that file.
+- Signing certificate SHA256 (unchanged):
+  f882972a4fc3884f0096f3b3b68657778a9267274455fe627efdb906c2ee2add.
+- Backend: 75 passing; adapter: 8 passing. No real Android phone was available.
+  Background delivery, sound once, locked-screen privacy, tapping the report,
+  logout/re-pairing and session expiry remain physical-device acceptance checks.
+
+The package script accepts the original Work wrapper or its reviewed transparent
+logo wrapper. It appends Control behavior outside the existing live entry and
+emits a small .adapter.mjs for remote hash-checked uploads without replacing
+concurrent QA changes. Always fetch a fresh live source before packaging.
 
 Integrate the additive migration, server module, staging adapter, packager and native UI shim
 on top of the preserved Work package-native-push-worker output. The adapter requires the

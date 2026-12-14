@@ -1,5 +1,10 @@
 plugins { id 'com.android.application' }
 def firebaseConfig = System.getenv('DVOLADA_FIREBASE_CLIENT_CONFIG')
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.name == 'assembleControlRelease' } && !firebaseConfig) {
+        throw new GradleException('Control Release requiere DVOLADA_FIREBASE_CLIENT_CONFIG con google-services.json de Dvolada Pruebas.')
+    }
+}
 // Client configuration only. Service-account JSON and REST keys never belong here.
 if (firebaseConfig) {
     def clientConfig = new groovy.json.JsonSlurper().parse(file(firebaseConfig))

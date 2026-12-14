@@ -2189,6 +2189,9 @@ test('control report push enrolls paired allowlisted admin sessions only and nev
  assert.equal(sent.length,1);
  assert.deepEqual(sent[0].include_aliases,{external_id:[externalId]});
  assert.equal(sent[0].idempotency_key,id);
+ assert.equal(sent[0].isAndroid,true);
+ assert.equal(sent[0].existing_android_channel_id,'dvolada-control-app-reports-v1');
+ assert.equal(sent[0].android_visibility,0);
  assert.deepEqual(sent[0].data,{type:'control-app-report',report:id});
  assert.doesNotMatch(JSON.stringify(sent),/Potentially sensitive|@gmail/);
  assert.equal((await submit(randomUUID())).status,201);

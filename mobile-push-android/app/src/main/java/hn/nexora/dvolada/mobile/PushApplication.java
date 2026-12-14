@@ -1,6 +1,12 @@
 package hn.nexora.dvolada.mobile;
 import android.app.Application;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.os.Build;
+import android.provider.Settings;
 import com.onesignal.OneSignal;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
@@ -10,6 +16,14 @@ public final class PushApplication extends Application {
  static boolean hasControlReport(){return controlReport.get()!=null;}
  @Override public void onCreate(){
   super.onCreate();
+  if("control".equals(BuildConfig.ROLE)&&Build.VERSION.SDK_INT>=26){
+   NotificationChannel channel=new NotificationChannel("dvolada-control-app-reports-v1","Fallos de apps",NotificationManager.IMPORTANCE_HIGH);
+   channel.setDescription("Avisos de nuevos fallos para los administradores de Dvolada Control.");
+   channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+   channel.setSound(Settings.System.DEFAULT_NOTIFICATION_URI,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+   channel.enableVibration(true);
+   getSystemService(NotificationManager.class).createNotificationChannel(channel);
+  }
   OneSignal.setConsentRequired(true);
   OneSignal.initWithContext(this,BuildConfig.ONESIGNAL_APP_ID);
   OneSignal.getNotifications().addClickListener(event->{

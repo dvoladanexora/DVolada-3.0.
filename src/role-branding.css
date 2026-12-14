@@ -1,5 +1,5 @@
 img.dvolada-role-logo{object-fit:contain!important;object-position:center!important;box-sizing:border-box;filter:none!important}
-img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:260px!important;max-width:100%!important;height:auto!important;max-height:150px!important;padding:6px 8px;border-radius:10px;background:#fffaf3}
+img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:260px!important;max-width:100%!important;height:auto!important;max-height:150px!important;padding:6px 8px;border-radius:0;background:transparent}
 .dvl-header img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:180px!important;max-height:60px!important;flex-shrink:1}
 .dvl-header .dvl-brand{min-width:0}
 .dvl-header .dvl-brand:has(img.dvolada-role-logo)>div{display:none}
@@ -11,3 +11,6 @@ img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:260px!important;max-
 .dv-brand-mark:has(img.dvolada-role-logo){width:48px!important;height:48px!important;overflow:hidden;border-radius:12px}
 img.dv-restaurant-welcome-logo.dvolada-role-logo{width:min(320px,100%)!important;max-height:180px!important}
 @media(max-width:420px){.dvl-header img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{width:150px!important;max-height:55px!important}}
+
+img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{background:transparent!important;border-radius:0;filter:drop-shadow(0 0 .8px #fff8) drop-shadow(0 1px 1.5px #0006)!important}
+[data-theme="dark"] img.dvolada-role-logo[data-dvolada-brand-kind="logo"],.dv-welcome-mode img.dvolada-role-logo[data-dvolada-brand-kind="logo"]{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fffc)!important}

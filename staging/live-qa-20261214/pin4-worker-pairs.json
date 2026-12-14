@@ -1,0 +1,58 @@
+[
+  [
+    "No(t,e){let r=await Ne(t,\"delivery-pin:v1:\"+e),n=Number.parseInt(r.slice(0,8),16);return String(n%1e6).padStart(6,\"0\")}",
+    "No(t,e,d=6){let q=d===4?4:6,r=await Ne(t,(q===4?\"delivery-pin:v2:\":\"delivery-pin:v1:\")+e),n=Number.parseInt(r.slice(0,8),16);return String(n%(q===4?1e4:1e6)).padStart(q,\"0\")}"
+  ],
+  [
+    "flash_gift_name,pin_attempts,",
+    "flash_gift_name,pin_attempts,delivery_pin_digits,"
+  ],
+  [
+    "!/^[0-9]{6}$/.test(i.pin)",
+    "!/^(?:[0-9]{4}|[0-9]{6})$/.test(i.pin)"
+  ],
+  [
+    "let A=await No(e.PIN_SECRET,o),l=",
+    "let pinDigits=c.delivery_pin_digits===4?4:6;if(i.pin.length!==pinDigits)throw new f(400,\"INVALID_PIN\");let A=await No(e.PIN_SECRET,o,pinDigits),l="
+  ],
+  [
+    "if(c.pin_attempts>=5)",
+    "if(c.pin_attempts>=(pinDigits===4?3:5))"
+  ],
+  [
+    "AND courier_response='accepted' AND pin_attempts<5 ON CONFLICT",
+    "AND courier_response='accepted' AND pin_attempts<CASE delivery_pin_digits WHEN 4 THEN 3 ELSE 5 END ON CONFLICT"
+  ],
+  [
+    "No(e.PIN_SECRET,$.id)",
+    "No(e.PIN_SECRET,$.id,$.delivery_pin_digits)"
+  ],
+  [
+    "let he=crypto.randomUUID(),De=",
+    "let pinDigits=s===\"delivery\"&&e.DVOLADA_QA_HOST===\"dvolada-qa.dvoladanexora.workers.dev\"&&!e.BETA_DB&&!e.DVOLADA_BETA_HOST&&new URL(t.url).origin===\"https://dvolada-qa.dvoladanexora.workers.dev\"&&new URL(t.url).searchParams.get(\"pin_mode\")===\"4\"?4:6,he=crypto.randomUUID(),De="
+  ],
+  [
+    "delivery_latitude,delivery_longitude) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    "delivery_latitude,delivery_longitude,delivery_pin_digits) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  ],
+  [
+    "a?.latitude??null,a?.longitude??null),...Ie.map",
+    "a?.latitude??null,a?.longitude??null,pinDigits),...Ie.map"
+  ],
+  [
+    "No(e.PIN_SECRET,he)",
+    "No(e.PIN_SECRET,he,pinDigits)"
+  ],
+  [
+    "No(t.PIN_SECRET,n.id)",
+    "No(t.PIN_SECRET,n.id,n.delivery_pin_digits)"
+  ],
+  [
+    "SELECT delivery_method,status FROM online_orders",
+    "SELECT delivery_method,status,delivery_pin_digits FROM online_orders"
+  ],
+  [
+    "No(t.PIN_SECRET,n):null",
+    "No(t.PIN_SECRET,n,i.delivery_pin_digits):null"
+  ]
+]

@@ -1,0 +1,30 @@
+[
+  [
+    "&&/^\\d{6}$/.test(T)?(y(T),S(\"\"))",
+    "&&/^(?:\\d{4}|\\d{6})$/.test(T)?(y(T),S(\"\"))"
+  ],
+  [
+    "El PIN no coincide. Confirmá los seis dígitos con el cliente.",
+    "El PIN no coincide. Confirmá el código con el cliente."
+  ],
+  [
+    "Pedile al cliente los seis dígitos cuando le entregués el pedido.",
+    "Pedile al cliente el PIN que aparece en su pedido."
+  ],
+  [
+    "maxLength:6,required:!0,pattern:\"[0-9]{6}\",value:S",
+    "maxLength:6,required:!0,pattern:\"(?:[0-9]{4}|[0-9]{6})\",value:S"
+  ],
+  [
+    "createOrder:(u,y)=>f(\"/api/v1/customer/orders\",{method:\"POST\",body:u,key:y})",
+    "createOrder:(u,y)=>f(\"/api/v1/customer/orders?pin_mode=4\",{method:\"POST\",body:u,key:y})"
+  ],
+  [
+    "C.current||T||S.length!==6",
+    "C.current||T||!(S.length===4||S.length===6)"
+  ],
+  [
+    "disabled:T||S.length!==6",
+    "disabled:T||!(S.length===4||S.length===6)"
+  ]
+]

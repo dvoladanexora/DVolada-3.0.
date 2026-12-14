@@ -52,12 +52,16 @@ export function makeOrderBudgetOverlay(base,allowedHashes){
  return {...base,async fetch(req,env,ctx){
   const url=new URL(req.url);
   if(url.origin!=='https://'+qaHost||env.DVOLADA_QA_HOST!==qaHost||env.BETA_DB||env.DVOLADA_BETA_HOST||req.method!=='GET')return base.fetch(req,env,ctx);
-  const res=await base.fetch(req,env,ctx);
+  const changesAsset=assetPattern.test(url.pathname)&&url.searchParams.get('qa-budget')===version;
+  // Inner PIN routing guards exact query shape. The budget flag is never passed inward.
+  const inner=new URL(url);if(changesAsset)inner.searchParams.delete('qa-budget');
+  const res=await base.fetch(changesAsset?new Request(inner,req):req,env,ctx);
   if(!res.ok)return res;
-  if(assetPattern.test(url.pathname)&&url.searchParams.get('qa-budget')===version){
+  if(changesAsset){
    const bytes=await res.clone().arrayBuffer();
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
-   if(!hashes.has(digest))return res;
+   const wantsPin=inner.searchParams.get('qa-pin')==='pin-20261214-r1';
+   if(!hashes.has(digest)||digest!==allowedHashes[wantsPin?1:0])return res;
    let out;try{out=applyAsset(new TextDecoder().decode(bytes))}catch{return res}
    const headers=new Headers(res.headers);for(const x of ['ETag','Content-Length','Content-Encoding','Last-Modified'])headers.delete(x);headers.set('Cache-Control','no-store');
    return new Response(out,{status:res.status,headers});

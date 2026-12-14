@@ -369,7 +369,7 @@ export default function LiveApp({CustomerHome,audience}){
  useEffect(()=>{
   if(!api||offline)return;
   let stopped=false;
-  if(!controlView)fetch('/push-config',{cache:'no-store'}).then(r=>r.ok?r.json():null)
+  if(!controlView)fetch(audience==='courier'?'/push-config?portal=courier':'/push-config',{cache:'no-store'}).then(r=>r.ok?r.json():null)
    .then(config=>{if(!stopped)setPushConfig(config)}).catch(()=>{});
   if(!audienceShell||audience==='customer')api.publicFlash().then(result=>{if(!stopped)setFlashEnabled(result.enabled)}).catch(()=>{});
   if(!controlView&&(!audienceShell||audience==='customer'))api.restaurants().then(r=>{if(!stopped)setRestaurants(r.restaurants||[])}).catch(()=>{});
@@ -495,7 +495,11 @@ export default function LiveApp({CustomerHome,audience}){
     await disableQaPush(pushConfig,owner);
     setPushEnabled(false);setStatus('Notificaciones desactivadas en este navegador.');
    }else{
-    const result=await enableQaPush(pushConfig,()=>api.pushIdentity(),owner,()=>pushOwnerRef.current===owner);
+    const result=await enableQaPush(pushConfig,async()=>{
+     const identity=await (audience==='courier'?api.courierWebPushIdentity():api.pushIdentity());
+     if(audience==='courier'&&!identity.externalId?.startsWith('dvolada-qa:courier:'))throw new Error('Iniciá sesión como repartidor.');
+     return identity;
+    },owner,()=>pushOwnerRef.current===owner);
     setPushEnabled(result.status==='enabled');
     setStatus({
      enabled:'Notificaciones activadas para tu cuenta.',

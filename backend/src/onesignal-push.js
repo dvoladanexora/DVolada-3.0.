@@ -55,8 +55,10 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventI
    ...audience,
    idempotency_key:await eventKey(orderId,kind,eventId),
    target_channel:'push',
-   headings:{es:titles[kind]},
-   contents:{es:useAlias?'Abrí Dvolada para consultar el estado.':'Pedido '+orderNumber+'. Consultá su estado en Dvolada.'},
+   ...(env.QA_ANDROID_ORDER_PUSH==='true'?{isAndroid:true,existing_android_channel_id:'dvolada-orders-v1',android_visibility:0,priority:10}:{}),
+   ...(env.QA_COURIER_WEB_PUSH==='true'&&env.QA_ANDROID_ORDER_PUSH==='true'&&useAlias&&role==='courier'&&kind==='courier_assigned'?{isAnyWeb:true}:{}),
+   headings:{en:titles[kind],es:titles[kind]},
+   contents:{en:'Open Dvolada to check your order.',es:useAlias?'Abrí Dvolada para consultar el estado.':'Pedido '+orderNumber+'. Consultá su estado en Dvolada.'},
    data:useAlias?{type:kind}:{type:kind,orderId},
    ...(useAlias?{web_url:'https://dvolada-qa.dvoladanexora.workers.dev'+QA_WEB_ENTRY[role]}:{}),
    ttl:3600

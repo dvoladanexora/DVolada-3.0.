@@ -7,6 +7,8 @@ const ALLOWED_KINDS=new Set(['order_created','order_accepted','order_preparing',
  'order_ready','courier_assigned','order_collected','order_on_the_way','order_arrived',
  'order_delivered','order_cancelled']);
 
+const QA_WEB_ENTRY=Object.freeze({customer:'/cliente/cuenta/',restaurant:'/restaurantes/',courier:'/repartidores/'});
+
 async function eventKey(orderId, kind, eventId){
  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',
   new TextEncoder().encode('dvolada:push:'+orderId+':'+kind+':'+(eventId??''))));
@@ -16,7 +18,7 @@ async function eventKey(orderId, kind, eventId){
  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
-export async function sendOrderPush(env,{subscriptionIds,externalIds,eventId,kind,orderNumber,orderId,fetcher=fetch}={}){
+export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventId,kind,orderNumber,orderId,fetcher=fetch}={}){
  if(env.PUSH_NOTIFICATIONS_ENABLED!=='true')return {sent:false,reason:'disabled'};
  if(!env.ONESIGNAL_APP_ID||!env.ONESIGNAL_REST_API_KEY)return {sent:false,reason:'unconfigured'};
  if(!UUID.test(env.ONESIGNAL_APP_ID))throw new Error('Invalid OneSignal app configuration');
@@ -24,9 +26,11 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,eventId,kin
    !/^[\p{L}\p{N} #_-]{1,32}$/u.test(orderNumber))throw new Error('Invalid event');
  const useAlias=externalIds!==undefined;
  if(useAlias&&subscriptionIds!==undefined)throw new Error('Exactly one audience is allowed');
+ if(useAlias&&!Object.hasOwn(QA_WEB_ENTRY,role))throw new Error('Invalid push role');
+ const prefix='dvolada-qa:'+role+':';
  const values=useAlias?externalIds:subscriptionIds;
  if(!Array.isArray(values)||!values.length||values.length>25||
-   values.some(id=>typeof id!=='string'||!(useAlias?id.startsWith('dvolada-qa:')&&UUID.test(id.slice(11)):UUID.test(id))))
+   values.some(id=>typeof id!=='string'||!(useAlias?id.startsWith(prefix)&&UUID.test(id.slice(prefix.length)):UUID.test(id))))
   throw new Error('Invalid authorized subscriptions');
  if(useAlias&&(!Number.isSafeInteger(eventId)||eventId<1))throw new Error('Invalid event ID');
  const ids=[...new Set(values)];
@@ -54,7 +58,7 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,eventId,kin
    headings:{es:titles[kind]},
    contents:{es:useAlias?'Abrí Dvolada para consultar el estado.':'Pedido '+orderNumber+'. Consultá su estado en Dvolada.'},
    data:useAlias?{type:kind}:{type:kind,orderId},
-   ...(useAlias?{url:'https://dvolada-qa.dvoladanexora.workers.dev/pruebas'}:{}),
+   ...(useAlias?{web_url:'https://dvolada-qa.dvoladanexora.workers.dev'+QA_WEB_ENTRY[role]}:{}),
    ttl:3600
   })
  });

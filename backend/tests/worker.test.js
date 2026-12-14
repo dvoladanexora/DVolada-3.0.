@@ -519,7 +519,7 @@ test('QA push identities are signed only for the authenticated account and exact
   assert.equal(response.status,200);
   assert.match(response.headers.get('cache-control'),/no-store/);
   const {externalId,jwt}=await response.json();
-  assert.equal(externalId,'dvolada-qa:'+f.tokens[role].id);
+  assert.equal(externalId,'dvolada-qa:'+(role==='courier'?'courier':'customer')+':'+f.tokens[role].id);
   const [head,payload,signature]=jwt.split('.');
   const claims=JSON.parse(Buffer.from(payload,'base64url'));
   assert.equal(claims.identity.external_id,externalId);
@@ -545,7 +545,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  const jobs=f.DB.db.prepare('SELECT * FROM order_push_outbox ORDER BY event_id').all();
  assert.deepEqual(jobs.map(x=>x.audience),['restaurant','customer','courier']);
  assert.deepEqual((await Promise.all(jobs.map(j=>qaPushAudience(f.DB,j)))).map(x=>x.externalIds),[
-  ['dvolada-qa:'+f.tokens.staffA.id],['dvolada-qa:'+f.tokens.customer.id],['dvolada-qa:'+f.tokens.courier.id],
+  ['dvolada-qa:restaurant:'+f.tokens.staffA.id],['dvolada-qa:customer:'+f.tokens.customer.id],['dvolada-qa:courier:'+f.tokens.courier.id],
  ]);
  const {privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
  const sent=[];
@@ -570,7 +570,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  assert.equal(sent.length,3);
  assert.equal(new Set(sent.map(x=>x.idempotency_key)).size,3);
  assert.deepEqual(new Set(sent.flatMap(x=>x.include_aliases.external_id)),new Set([
-  'dvolada-qa:'+f.tokens.staffA.id,'dvolada-qa:'+f.tokens.customer.id,'dvolada-qa:'+f.tokens.courier.id,
+  'dvolada-qa:restaurant:'+f.tokens.staffA.id,'dvolada-qa:customer:'+f.tokens.customer.id,'dvolada-qa:courier:'+f.tokens.courier.id,
  ]));
  assert.equal(f.DB.db.prepare("SELECT count(*) n FROM order_push_outbox WHERE outcome='sent'").get().n,3);
 });

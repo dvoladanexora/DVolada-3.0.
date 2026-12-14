@@ -1,5 +1,5 @@
 import { sendOrderPush } from './onesignal-push.js';
-import { qaPushAppId } from './qa-push-identity.js';
+import { qaPushAppId, qaPushAlias } from './qa-push-identity.js';
 
 const qaUrl = 'https://dvolada-qa.dvoladanexora.workers.dev/';
 export function qaOrderPushConfigured(env) {
@@ -29,8 +29,8 @@ export async function qaPushAudience(db, job) {
  } else if (job.audience === 'customer') {
   rows = await db.prepare("SELECT id FROM users WHERE id=? AND status='active'").bind(order.customer_id).all();
  }
- const externalIds = (rows?.results ?? []).map(row => 'dvolada-qa:' + row.id);
- return externalIds.length ? {externalIds,orderId:order.id,orderNumber:order.order_number} : null;
+ const externalIds = (rows?.results ?? []).map(row => qaPushAlias(job.audience, row.id));
+ return externalIds.length ? {externalIds,role:job.audience,orderId:order.id,orderNumber:order.order_number} : null;
 }
 
 export async function drainQaOrderPush(env, fetcher=fetch) {

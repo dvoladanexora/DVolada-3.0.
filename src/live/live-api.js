@@ -83,6 +83,8 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   customerGoogleLogin:credential=>request('/api/v1/auth/client/google/login',{auth:false,method:'POST',body:{credential}}),
   biometric:(stage,body)=>request('/api/v1/auth/biometric/'+s(stage),body===undefined?{}:{method:'POST',body}),
   clientAuthenticate:(operation,stage,body)=>request('/api/v1/auth/client/'+s(operation)+'/'+s(stage),{auth:false,method:'POST',body}),
+  customerOrderNotifications:()=>request('/api/v1/customer/order-notifications'),
+  saveCustomerOrderNotifications:p=>request('/api/v1/customer/order-notifications',{method:'PATCH',body:p}),
   clientProfile:()=>request('/api/v1/customer/profile'),
   renameClient:displayName=>request('/api/v1/customer/profile',{method:'PATCH',body:{displayName}}),
   favorites:()=>request('/api/v1/customer/favorites'),

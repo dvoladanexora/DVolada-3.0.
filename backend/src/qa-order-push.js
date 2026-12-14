@@ -1,15 +1,16 @@
+import {permittedCustomerAudience} from './order-push-preferences.js';
 import { sendOrderPush } from './onesignal-push.js';
 import { qaPushAppId, qaPushAlias } from './qa-push-identity.js';
 
 const qaUrl = 'https://dvolada-qa.dvoladanexora.workers.dev/';
 export function qaOrderPushConfigured(env) {
- return env.QA_ORDER_PUSH_ENABLED === 'true' && Boolean(env.QA_ONESIGNAL_REST_API_KEY) &&
+ return !env.BETA_DB && !env.DVOLADA_BETA_HOST && env.DVOLADA_QA_HOST === new URL(qaUrl).hostname && env.QA_ORDER_PUSH_ENABLED === 'true' && Boolean(env.QA_ONESIGNAL_REST_API_KEY) &&
   Boolean(qaPushAppId(new Request(qaUrl), env));
 }
 
 export async function qaPushAudience(db, job) {
  const order = await db.prepare(`SELECT o.customer_id,o.courier_id,o.courier_response,o.restaurant_id,
-   o.order_number,o.id,o.status,e.created_at
+   o.order_number,o.id,o.status,e.created_at,e.to_status
    FROM online_order_events e JOIN online_orders o ON o.id=e.order_id WHERE e.id=?`)
   .bind(job.event_id).first();
  if (!order || order.created_at < Math.floor(Date.now()/1000)-3600) return null;
@@ -27,10 +28,10 @@ export async function qaPushAudience(db, job) {
    JOIN users u ON u.id=c.user_id AND u.status='active'
    WHERE e.id=? AND a.courier_id=?`).bind(job.event_id,order.courier_id).all();
  } else if (job.audience === 'customer') {
-  rows = await db.prepare("SELECT id FROM users WHERE id=? AND status='active'").bind(order.customer_id).all();
+  rows = await permittedCustomerAudience(db,order.customer_id,job.kind);
  }
  const externalIds = (rows?.results ?? []).map(row => qaPushAlias(job.audience, row.id));
- return externalIds.length ? {externalIds,role:job.audience,orderId:order.id,orderNumber:order.order_number} : null;
+ return externalIds.length ? {externalIds,role:job.audience,orderId:order.id,orderNumber:order.order_number,rejected:job.audience==='customer'&&order.to_status==='Rechazado'} : null;
 }
 
 export async function drainQaOrderPush(env, fetcher=fetch) {
@@ -48,7 +49,7 @@ export async function drainQaOrderPush(env, fetcher=fetch) {
    try {
     const result = await sendOrderPush({
      PUSH_NOTIFICATIONS_ENABLED:'true', ONESIGNAL_APP_ID:env.QA_ONESIGNAL_APP_ID,
-     ONESIGNAL_REST_API_KEY:env.QA_ONESIGNAL_REST_API_KEY,
+     ONESIGNAL_REST_API_KEY:env.QA_ONESIGNAL_REST_API_KEY, QA_ANDROID_ORDER_PUSH:env.QA_ANDROID_ORDER_PUSH,
     },{...target,eventId:job.event_id,kind:job.kind,fetcher});
     if (result.sent) outcome='sent';
     else if (result.reason==='provider-rejected') outcome='skipped';

@@ -760,6 +760,8 @@ export default function LiveApp({CustomerHome,audience}){
    displayName:session.user.displayName,rename:async name=>{const data=await run(()=>api.renameClient(name),{refresh:false});if(data)setSession(old=>({...old,user:{...old.user,displayName:name}}));return Boolean(data)},
    logout:()=>logout(),application:accountEnabled?<>{!audienceShell&&<CourierApplication api={api} busy={busy} offline={offline} account={cartAccount} run={run}/>} {publicAuth&&<AccountBiometrics api={api} busy={busy} offline={offline} run={run} errorLabel={errorLabel}/>}</>:null,
    notifications:pushActions?<div className="dvl-inline">{pushActions}</div>:null,
+   loadOrderNotifications:()=>api.customerOrderNotifications(),
+   saveOrderNotifications:p=>api.saveCustomerOrderNotifications(p),
    notice:<><ClientCodes codes={newCodes} close={()=>setNewCodes(null)}/>{offline&&<WaitOrError message="Sin conexión. No se pueden enviar pedidos." warning/>}<WaitOrError message={error} warning/><WaitOrError message={status}/><WaitOrError message={refreshWarning}/></>
   };
   return <><CustomerHome key={cartAccount} connected customerId={cartAccount} initialPage={initialPage} liveCustomer={liveCustomer} onSignOut={()=>logout()}/>{support&&(support.order||orders.some(o=>o.id===support.id))&&<ClientSupport key={support.id+support.mode} mode={support.mode} order={support.order||orders.find(o=>o.id===support.id)} api={api} offline={offline} close={()=>setSupport(null)} onSessionError={handleSessionError}/>}<CommunicationHub key={'comms-'+cartAccount} role="customer" orders={orders} api={api} offline={offline} openChat={(order,mode)=>setSupport({id:order.id,order,mode})} chatOpen={Boolean(support)} onSessionError={handleSessionError}/></>;

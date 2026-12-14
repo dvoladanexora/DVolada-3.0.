@@ -18,7 +18,7 @@ async function eventKey(orderId, kind, eventId){
  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
-export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventId,kind,orderNumber,orderId,fetcher=fetch}={}){
+export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventId,kind,orderNumber,orderId,rejected=false,fetcher=fetch}={}){
  if(env.PUSH_NOTIFICATIONS_ENABLED!=='true')return {sent:false,reason:'disabled'};
  if(!env.ONESIGNAL_APP_ID||!env.ONESIGNAL_REST_API_KEY)return {sent:false,reason:'unconfigured'};
  if(!UUID.test(env.ONESIGNAL_APP_ID))throw new Error('Invalid OneSignal app configuration');
@@ -45,7 +45,7 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventI
   order_on_the_way:'¡Tu pedido va en camino!',
   order_arrived:'Tu repartidor llegó',
   order_delivered:'Pedido entregado',
-  order_cancelled:'Actualización de pedido'
+  order_cancelled:rejected?'El restaurante rechazó tu pedido':'Actualización de pedido'
  };
  const response=await fetcher(DESTINATION,{
   method:'POST',headers:{Authorization:'Key '+env.ONESIGNAL_REST_API_KEY,
@@ -55,8 +55,9 @@ export async function sendOrderPush(env,{subscriptionIds,externalIds,role,eventI
    ...audience,
    idempotency_key:await eventKey(orderId,kind,eventId),
    target_channel:'push',
-   headings:{es:titles[kind]},
-   contents:{es:useAlias?'Abrí Dvolada para consultar el estado.':'Pedido '+orderNumber+'. Consultá su estado en Dvolada.'},
+   ...(env.QA_ANDROID_ORDER_PUSH==='true'?{isAndroid:true,existing_android_channel_id:'dvolada-orders-v1',android_visibility:0,priority:10}:{}),
+   headings:{en:titles[kind],es:titles[kind]},
+   contents:{en:'Open Dvolada to check your order.',es:useAlias?'Abrí Dvolada para consultar el estado.':'Pedido '+orderNumber+'. Consultá su estado en Dvolada.'},
    data:useAlias?{type:kind}:{type:kind,orderId},
    ...(useAlias?{web_url:'https://dvolada-qa.dvoladanexora.workers.dev'+QA_WEB_ENTRY[role]}:{}),
    ttl:3600

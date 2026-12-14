@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS customer_order_push_preferences (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ preparing INTEGER NOT NULL DEFAULT 0 CHECK(preparing IN(0,1)),
+ ready INTEGER NOT NULL DEFAULT 1 CHECK(ready IN(0,1)),
+ on_the_way INTEGER NOT NULL DEFAULT 0 CHECK(on_the_way IN(0,1))
+) WITHOUT ROWID;

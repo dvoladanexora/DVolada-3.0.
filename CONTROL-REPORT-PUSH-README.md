@@ -9,16 +9,18 @@ Backend test base: combined Pruebas location/reports preview 3710a2bacb8301d616e
   QA_ONESIGNAL_REST_API_KEY secret of dvolada-qa. Never include its value here.
 - Applied migration 0045 and wrapped the current live QA worker without
   rebuilding its published UI, preserving the transparent logos and report bell.
-  QA_CONTROL_REPORT_PUSH_ENABLED remains false pending the final Firebase build
-  and physical-phone pilot. Order push and the other three APKs are unchanged.
+  QA_CONTROL_REPORT_PUSH_ENABLED is now true for the authorized physical-phone
+  pilot. Order push and the other three APKs are unchanged.
 - Added the Control-only Fallos de apps channel (sound, vibration, high importance,
   private lockscreen visibility). Provider payload selects that existing channel,
   Android only, generic content, and the report UUID for idempotency.
-- Initial Control-only compilation passed and matched the original 1.0.3 signing
-  certificate. It is NOT the final push APK: Firebase public client configuration
-  download repeatedly timed out in the cloud browser and the CLI has no login.
-  Obtain google-services.json from the registered Control app, then rebuild with
-  DVOLADA_FIREBASE_CLIENT_CONFIG. Release assembly now requires that file.
+- Final Control-only compilation passed using the public client configuration
+  supplied by the owner. Google Services resources in the signed APK match the
+  registered Control Firebase app, project and sender ID. The signing certificate
+  matches Control 1.0.3. Release assembly requires DVOLADA_FIREBASE_CLIENT_CONFIG.
+  APK SHA256: f4944847e0df94beadae58da6ad9468ca9d750df828273ba01d46cd28e40e2bc.
+  Package hn.nexora.dvoladacontrol; version 1.0.6, code 7. Original icon pixels
+  and logo bytes verified unchanged; APK signature and zip alignment verified.
 - Signing certificate SHA256 (unchanged):
   f882972a4fc3884f0096f3b3b68657778a9267274455fe627efdb906c2ee2add.
 - Backend: 75 passing; adapter: 8 passing. No real Android phone was available.

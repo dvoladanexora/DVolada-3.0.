@@ -16,8 +16,8 @@ android {
     defaultConfig {
         minSdk 23
         targetSdk 36
-        versionCode 7
-        versionName '1.0.6'
+        versionCode 8
+        versionName '1.0.7'
         buildConfigField 'String', 'ONESIGNAL_APP_ID', '"c16481f6-d40e-4e07-bb2e-e8d9ebb406f2"'
     }
     buildFeatures { buildConfig true }

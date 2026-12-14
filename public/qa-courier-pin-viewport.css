@@ -1,0 +1,6 @@
+@media (max-width:760px) {
+ .dvl-courier-pin-dialog {box-sizing:border-box; inline-size:min(26rem,calc(100% - 1.5rem)); max-inline-size:100%; max-block-size:calc(100vh - 1.25rem); max-block-size:calc(100dvh - 1.25rem); overflow:auto; overscroll-behavior:contain;}
+ .dvl-courier-pin-dialog[data-pin-visible] {position:fixed; margin:0; inset:auto; left:50%; top:calc(var(--dv-pin-top,0px) + var(--dv-pin-height,100vh) / 2); max-block-size:max(80px,calc(var(--dv-pin-height,100vh) - 1.25rem)); transform:translate(-50%,-50%);}
+ .dvl-courier-pin-dialog .dvl-stack, .dvl-courier-pin-dialog label {min-inline-size:0;}
+ .dvl-courier-pin-dialog input[inputmode="numeric"] {box-sizing:border-box; font-size:max(1rem,16px) !important; inline-size:100%; min-inline-size:0; max-inline-size:100%; min-block-size:44px;}
+}

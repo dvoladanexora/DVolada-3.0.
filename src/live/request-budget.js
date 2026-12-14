@@ -1,18 +1,18 @@
 const closed=new Set(['Entregado','Cancelado','Rechazado']);
 export const dispatchable=order=>order.deliveryMethod==='delivery'&&!order.courierId&&['Aceptado','Preparando','Listo'].includes(order.status);
-export function orderPollDelay({role,orders=[],profile,tab,staffRole}){
- if(role==='courier')return profile?.available||orders.length||!profile?15000:60000;
- if(role==='customer')return orders.some(o=>!closed.has(o.status))?15000:60000;
+export function orderPollDelay({role,orders=[],profile,tab,staffRole,efficient=false}){
+ if(role==='courier')return profile?.available||orders.length||!profile?(efficient?10000:15000):60000;
+ if(role==='customer')return orders.some(o=>!closed.has(o.status))?(efficient?20000:15000):(efficient?75000:60000);
  if(role==='admin')return 45000;
  if(role==='restaurant'){
-  if(staffRole==='cashier'||staffRole==='kitchen'||['active','cash','kitchen'].includes(tab))return 15000;
-  return tab==='history'?60000:0;
+  if(staffRole==='cashier'||staffRole==='kitchen'||['active','cash','kitchen'].includes(tab))return efficient?20000:15000;
+  return tab==='history'?(efficient?90000:60000):0;
  }
  return 0;
 }
-export function visiblePoll({task,delay,visible=()=>!document.hidden&&navigator.onLine,events=document,
+export function visiblePoll({task,delay,visible=()=>!document.hidden&&navigator.onLine,events=document,focusEvents=null,now=Date.now,
  setTimer=setTimeout,clearTimer=clearTimeout}){
- let running=false,stopped=false,timer=null;
+ let running=false,stopped=false,timer=null,lastRun=-Infinity;
  const cancel=()=>{if(timer!==null)clearTimer(timer);timer=null};
  const arm=()=>{
   cancel();
@@ -20,22 +20,42 @@ export function visiblePoll({task,delay,visible=()=>!document.hidden&&navigator.
   const next=delay();
   if(next)timer=setTimer(()=>tick(),next);
  };
- const tick=async(force=false)=>{
+ const tick=async(force=false,ordersOnly=false)=>{
   cancel();
   if(stopped||running||!visible())return;
   if(!force&&!delay())return;
-  running=true;
-  try{await task(!force)}finally{
+  running=true;lastRun=now();
+  try{await task(ordersOnly||!force)}finally{
    running=false;
    arm();
   }
  };
- function onVisibility(){if(visible())tick(true);else cancel()}
+ function resume(){if(visible()&&now()-lastRun>=1500)tick(true,true);}
+ function onVisibility(){if(!visible())cancel();else if(focusEvents){if(now()-lastRun>=1500)resume();else arm();}else tick(true);}
  events.addEventListener('visibilitychange',onVisibility);
+ for(const type of ['online','pageshow','focus'])focusEvents?.addEventListener(type,resume);
  tick(true);
- const stop=()=>{stopped=true;cancel();events.removeEventListener('visibilitychange',onVisibility)};
+ const stop=()=>{stopped=true;cancel();events.removeEventListener('visibilitychange',onVisibility);for(const type of ['online','pageshow','focus'])focusEvents?.removeEventListener(type,resume)};
  stop.rearm=arm;
  return stop;
+}
+// Per in-memory login + view. No browser storage and no caching of private payloads.
+export function orderSyncScope(sessions,session,key){
+ let views=sessions.get(session);
+ if(!views){views=new Map();sessions.set(session,views)}
+ if(!views.has(key)&&views.size>=16)views.delete(views.keys().next().value);
+ if(!views.has(key))views.set(key,{revision:null,fullAt:-Infinity,rosterAt:-Infinity});
+ return views.get(key);
+}
+export function orderSyncToken(state,poll,now){
+ return poll&&state.revision&&now-state.fullAt<90000?state.revision:'full';
+}
+export function acceptOrderSync(state,result,now){
+ state.revision=/^[a-f0-9]{64}$/.test(result?.revision||'')?result.revision:null;
+ if(!result?.unchanged)state.fullAt=now;
+}
+export function shouldReadRoster(state,poll,now,canDispatch){
+ return canDispatch&&(!poll||now-state.rosterAt>=60000);
 }
 export function locationWorthSending(now,last,sample){
  if(!last)return true;

@@ -3,7 +3,7 @@ import ControlReportBell from './ControlReportBell.jsx';
 import AppFailureQueue from './AppFailureQueue.jsx';
 import CustomerPinDialog from './CustomerPinDialog.jsx';
 import AutoCourierOffer from './AutoCourierOffer.jsx';
-import {dispatchable,orderPollDelay,visiblePoll} from './request-budget.js';
+import {dispatchable,orderPollDelay,visiblePoll,orderSyncScope,orderSyncToken,acceptOrderSync,shouldReadRoster} from './request-budget.js';
 import {CourierEmailApplicationQueue} from './CourierEmailOnboarding.jsx';
 import CourierWelcome from './CourierWelcome.jsx';
 import RestaurantWelcome from './RestaurantWelcome.jsx';
@@ -300,9 +300,11 @@ export default function LiveApp({CustomerHome,audience}){
   panelRef.current={scope,restaurantId:selectedRestaurantId};
  }
 
+ const qaOrderBudget=location.origin==='https://dvolada-qa.dvoladanexora.workers.dev'&&Boolean(audienceShell);
+ const orderSyncRef=useRef(new WeakMap());
  const pollingBusy=useRef(false),pollDelay=useRef(15000),poller=useRef(null);
  pollingBusy.current=busy;
- const interval=orderPollDelay({role:scope,orders,profile:courierProfile,tab:restaurantTab,
+ const interval=orderPollDelay({role:scope,orders,profile:courierProfile,tab:restaurantTab,efficient:qaOrderBudget,
   staffRole:session?.restaurants?.find(r=>r.restaurant_id===selectedRestaurantId)?.staff_role});
  pollDelay.current=interval;
  const load=useCallback(async (view=scope,restaurantId=selectedRestaurantId,poll=false)=>{
@@ -311,33 +313,45 @@ export default function LiveApp({CustomerHome,audience}){
   const panel=panelRef.current;
   const request=++latestRead.current;
   const canApply=()=>alive.current&&sessionRef.current===activeSession&&panelRef.current===panel&&latestRead.current===request;
-  if(view==='customer'){const result=await api.customerOrders();if(canApply())setOrders(result.orders||[])}
+  const stateFor=key=>orderSyncScope(orderSyncRef.current,activeSession,key);
+  const tokenFor=state=>qaOrderBudget?orderSyncToken(state,poll,performance.now()):undefined;
+  const accepted=(state,result)=>{if(qaOrderBudget)acceptOrderSync(state,result,performance.now())};
+  if(view==='customer'){
+   const state=stateFor('customer'),result=await api.customerOrders(tokenFor(state));
+   if(canApply()){accepted(state,result);if(!result.unchanged)setOrders(result.orders||[]);}
+  }
   if(view==='restaurant'&&restaurantId){
    const assignment=session?.restaurants?.find(item=>item.restaurant_id===restaurantId)?.staff_role;
    const manages=['owner','manager'].includes(assignment);
    const board=assignment==='cashier'||restaurantTab==='cash'?'unrecorded':restaurantTab==='history'?'history':restaurantTab==='kitchen'?'kitchen':'active';
    const showsOrders=assignment==='cashier'||assignment==='kitchen'||['active','cash','kitchen','history'].includes(restaurantTab);
+   const boardCursor=board==='history'&&restaurantTab==='history'?historyCursor:undefined;
+   const state=stateFor(JSON.stringify(['restaurant',restaurantId,board,boardCursor]));
    const [result,menu,capabilities]=await Promise.all([
-    showsOrders?api.restaurantOrders(restaurantId,board==='history'&&restaurantTab==='history'?historyCursor:undefined,board):null,
+    showsOrders?api.restaurantOrders(restaurantId,boardCursor,board,tokenFor(state)):null,
     manages&&!poll&&restaurantTab==='menu'?api.restaurantProducts(restaurantId):null,
     !poll?api.restaurantCapabilities(restaurantId):null
    ]);
    if(canApply()){
-    if(result){setOrders(result.orders||[]);setNextHistory(result.nextCursor||null)}
+    if(result){accepted(state,result);if(!result.unchanged){state.canDispatch=result.orders?.some(dispatchable);setOrders(result.orders||[]);setNextHistory(result.nextCursor||null)}}
     if(menu)setManageProducts(menu.products||[]);
     if(capabilities)setRestaurantCapabilities(capabilities);
    }
-   if(manages&&board==='active'&&result?.orders?.some(dispatchable)&&canApply()){
+   if(manages&&board==='active'&&canApply()&&(qaOrderBudget?shouldReadRoster(state,poll,performance.now(),state.canDispatch):result?.orders?.some(dispatchable))){
+    if(qaOrderBudget)state.rosterAt=performance.now();
     const eligible=await api.eligibleCouriers(restaurantId);
     if(canApply())setCouriers(eligible.couriers||[]);
    }
   }
-  if(view==='courier'){const r=await api.courierOrders();if(canApply()){setOrders(r.orders||[]);setCourierProfile(r.profile);setAvailableOrders(r.available||[])}}
+  if(view==='courier'){
+   const state=stateFor('courier'),r=await api.courierOrders(tokenFor(state));
+   if(canApply()){accepted(state,r);if(!r.unchanged){setOrders(r.orders||[]);setCourierProfile(r.profile);setAvailableOrders(r.available||[]);}}
+  }
   if(view==='admin'){
    const [overview,managed]=await Promise.all([api.adminOverview(),poll?null:api.adminRestaurants()]);
    if(canApply()){setAdminStats(overview);if(managed)setAdminRestaurants(managed.restaurants||[])}
   }
- },[api,scope,selectedRestaurantId,session,restaurantTab,historyCursor]);
+ },[api,scope,selectedRestaurantId,session,restaurantTab,historyCursor,qaOrderBudget]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
  const androidAlerts=androidPushShell();
  useEffect(()=>{
@@ -378,14 +392,14 @@ export default function LiveApp({CustomerHome,audience}){
  useEffect(()=>{
   if(!session||!api||offline||(audienceShell&&!['customer','restaurant','courier'].includes(scope)))return;
   let live=true;
-  const stop=visiblePoll({delay:()=>pollDelay.current,task:async poll=>{
+  const stop=visiblePoll({focusEvents:qaOrderBudget?window:null,delay:()=>pollDelay.current,task:async poll=>{
    if(!live||(poll&&pollingBusy.current))return;
    try{await load(scope,selectedRestaurantId,poll)}
    catch(error){if(live&&!handleSessionError(error))setError(errorLabel(error))}
   }});
   poller.current=stop;
   return()=>{live=false;stop();if(poller.current===stop)poller.current=null};
- },[session,api,scope,selectedRestaurantId,load,offline,handleSessionError,audienceShell]);
+ },[session,api,scope,selectedRestaurantId,load,offline,handleSessionError,audienceShell,qaOrderBudget]);
  useEffect(()=>{poller.current?.rearm()},[interval]);
 
  useEffect(()=>{

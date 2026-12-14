@@ -102,7 +102,7 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   flashProducts:id=>request('/api/v1/admin/flash?restaurant='+s(id)),
   createFlash:(body,key)=>request('/api/v1/admin/flash',{method:'POST',body,key}),
   stopFlash:id=>request('/api/v1/admin/flash/'+s(id),{method:'PATCH'}),
-  customerOrders:()=>request('/api/v1/customer/orders'),
+  customerOrders:sync=>request('/api/v1/customer/orders'+(sync?'?'+new URLSearchParams({sync}):'')),
   customerTransfer:(id,body)=>request('/api/v1/customer/orders/'+s(id)+'/transfer',body?{method:'POST',body}:{}),
   bankAccount:(restaurantId,body)=>request('/api/v1/restaurant/bank-account',{restaurantId,...(body?{method:'PATCH',body}:{})}),
   restaurantTransfers:restaurantId=>request('/api/v1/restaurant/transfers',{restaurantId}),
@@ -136,8 +136,8 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   restaurantCash:id=>request('/api/v1/restaurant/cash',{restaurantId:id}),
   saveCash:(id,operation,body,key)=>request('/api/v1/restaurant/cash/'+s(operation),{restaurantId:id,method:'POST',body,key}),
   restaurantReport:(id,from,until)=>request('/api/v1/restaurant/report?from='+s(from)+'&until='+s(until),{restaurantId:id}),
-  restaurantOrders:(restaurantId,cursor,view)=>request('/api/v1/restaurant/orders'+
-   (cursor||view?'?'+new URLSearchParams({...cursor&&{cursor},...view&&{view}}):''),{restaurantId}),
+  restaurantOrders:(restaurantId,cursor,view,sync)=>request('/api/v1/restaurant/orders'+
+   (cursor||view||sync?'?'+new URLSearchParams({...cursor&&{cursor},...view&&{view},...sync&&{sync}}):''),{restaurantId}),
   restaurantChanges:(restaurantId,cursor='0')=>request('/api/v1/restaurant/orders/changes?since='+s(cursor),{restaurantId}),
   restaurantOrder:(restaurantId,id)=>request('/api/v1/restaurant/orders/'+s(id),{restaurantId}),
   restaurantCapabilities:restaurantId=>request('/api/v1/restaurant/capabilities',{restaurantId}),
@@ -161,7 +161,7 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   courierApplication:details=>request('/api/v1/customer/courier-application',details?{method:'POST',body:details}:{}),
   rejectCourierApplication:(userId,createdAt)=>request('/api/v1/admin/courier-applications/reject',{method:'POST',body:{userId,createdAt}}),
   courierApplications:(after='')=>request('/api/v1/admin/courier-applications?'+new URLSearchParams({after})),
-  courierOrders:()=>request('/api/v1/courier/orders'),
+  courierOrders:sync=>request('/api/v1/courier/orders'+(sync?'?'+new URLSearchParams({sync}):'')),
   customerDestinations:()=>request('/api/v1/customer/destinations'),
   saveCustomerDestination:body=>request('/api/v1/customer/destinations',{method:'POST',body}),
   deleteCustomerDestination:id=>request('/api/v1/customer/destinations/'+s(id),{method:'DELETE'}),

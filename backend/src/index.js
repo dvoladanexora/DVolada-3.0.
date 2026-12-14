@@ -1,4 +1,5 @@
 import {courierEmailEnabled,submitCourierEmailApplication,controlCourierEmailApplication,courierEmailAccess} from './courier-email-onboarding.js';
+import {conditionalOrderRead} from './order-sync.js';
 import {submitAppFailure,controlAppFailures} from './app-failure-reports.js';
 import {offerToAvailableCourier} from './restaurant-auto-offer.js';
 import {courierOrderLocation,customerOrderLocation} from './order-live-location.js';
@@ -386,7 +387,7 @@ async function route(req,env){
   const managePhoto=/^\/api\/v1\/restaurant\/products\/([0-9a-f-]+)\/photo$/i.exec(path);
   if(method==='POST'&&managePhoto)return respond(req,env,200,await savePhoto(req,env,actor,access,managePhoto[1]));
   if(method==='GET'&&path==='/api/v1/restaurant/orders')
-   return respond(req,env,200,await restaurantOrders(req,env,access,url));
+   return respond(req,env,200,await conditionalOrderRead(req,env,actor,access,'restaurant',()=>restaurantOrders(req,env,access,url)));
   if(method==='GET'&&path==='/api/v1/restaurant/orders/changes')
    return respond(req,env,200,await changes(env,access,url));
   if(method==='GET'&&path==='/api/v1/restaurant/couriers'){
@@ -437,7 +438,7 @@ async function route(req,env){
  if(method==='POST'&&path==='/api/v1/courier/revoke-sessions')
   return changeClientCookie(await revokeCourierSessions(req,env,actor),'');
  if(method==='GET'&&path==='/api/v1/courier/orders')
-  return respond(req,env,200,await courierOrders(env,actor));
+  return respond(req,env,200,await conditionalOrderRead(req,env,actor,null,'courier',()=>courierOrders(env,actor)));
  const courierLocation=/^\/api\/v1\/courier\/orders\/([0-9a-f-]+)\/location$/i.exec(path);
  if(courierLocation&&['POST','DELETE'].includes(method))
   return respond(req,env,200,await courierOrderLocation(req,env,actor,courierLocation[1]));
@@ -458,7 +459,7 @@ async function route(req,env){
  const transfer=/^\/api\/v1\/customer\/orders\/([0-9a-f-]{36})\/transfer$/.exec(path);
  if(commercial&&transfer&&['GET','POST'].includes(method))return customerTransfer(req,env,actor,transfer[1]);
  if(method==='GET'&&path==='/api/v1/customer/orders')
-  return respond(req,env,200,await customerOrders(env,actor));
+  return respond(req,env,200,await conditionalOrderRead(req,env,actor,null,'customer',()=>customerOrders(env,actor)));
  if(method==='GET'&&path==='/api/v1/customer/orders/checkout')
   return respond(req,env,200,await customerCheckoutStatus(req,env,actor));
  if(method==='POST'&&path==='/api/v1/customer/coupon')

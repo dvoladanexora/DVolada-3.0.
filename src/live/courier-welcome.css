@@ -13,3 +13,14 @@
 .dv32.dv-welcome-mode.dv-courier-welcome :is(.dv-courier-alt .dvl-login,.dv-restaurant-welcome-form form){
  padding-top:7px;
 }
+
+/* The dark courier welcome screen owns these colors, independent of the account theme. */
+.dv32.dv-welcome-mode.dv-restaurant-welcome.dv-courier-welcome :is(.welcome-actions,.dv-restaurant-welcome-form) button.secondary{
+ background:#292333!important;color:#fff8ef!important;border-color:#ffb37c95!important;box-shadow:none!important;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome.dv-courier-welcome :is(.welcome-actions,.dv-restaurant-welcome-form) button.secondary:hover{
+ background:#382b39!important;border-color:#ffc08f!important;
+}
+.dv32.dv-welcome-mode.dv-restaurant-welcome.dv-courier-welcome :is(.welcome-actions,.dv-restaurant-welcome-form) button.primary{
+ color:#21100b!important;
+}

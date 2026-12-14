@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import RestaurantLocationPicker from './RestaurantLocationPicker.jsx';
 import {readPhotoAsThumbnail} from '../restaurant-menu-rules.js';
 
@@ -42,6 +42,11 @@ function RestaurantBranding({api,id,run,busy,offline}){
 
 export function RestaurantProfile({api,id,run,busy,offline}){
  const [profile,setProfile]=useState(null),[error,setError]=useState('');
+ const [expanded,setExpanded]=useState(new Set()),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false);
+ const savingNow=useRef(false);
+ const disabled=busy||offline||saving;
+ function toggleDay(day,value){setExpanded(current=>{const next=new Set(current);if(value??!next.has(day))next.add(day);else next.delete(day);return next})}
+
  useEffect(()=>{
   if(offline)return;
   let active=true;
@@ -49,13 +54,19 @@ export function RestaurantProfile({api,id,run,busy,offline}){
    .catch(()=>{if(active)setError('No se pudo cargar el perfil.')});
   return()=>{active=false};
  },[api,id,offline]);
- const field=key=>({value:profile?.[key]??'',onChange:event=>setProfile({...profile,[key]:event.target.value})});
- const changeHours=(day,hour)=>setProfile({...profile,hours:profile.hours.map((value,index)=>index===day?hour:value)});
+ const field=key=>({value:profile?.[key]??'',disabled,onChange:event=>{setSaved(false);setProfile({...profile,[key]:event.target.value})}});
+ const changeHours=(day,hour)=>{setSaved(false);setProfile(current=>({...current,hours:current.hours.map((value,index)=>index===day?hour:value)}))};
  async function save(event){
   event.preventDefault();
-  const number=value=>value===null||value===''?null:Number(value);
-  const result=await run(()=>api.saveRestaurantProfile(id,{...profile,latitude:number(profile.latitude),longitude:number(profile.longitude)}),{refresh:false});
-  if(result)setProfile(result.profile);
+  if(disabled||savingNow.current)return;
+  savingNow.current=true;setSaving(true);setSaved(false);setError('');
+  try{
+   const number=value=>value===null||value===''?null:Number(value);
+   const result=await run(()=>api.saveRestaurantProfile(id,{...profile,latitude:number(profile.latitude),longitude:number(profile.longitude)}),{refresh:false});
+   if(!result?.profile){setError('No se confirmó el guardado. Tus cambios siguen abiertos.');return}
+   setProfile(result.profile);setExpanded(new Set());setSaved(true);
+  }catch{setError('No se confirmó el guardado. Tus cambios siguen abiertos.')}
+  finally{savingNow.current=false;setSaving(false)}
  }
  return <section className="dvl-panel"><h2>Perfil del restaurante</h2>
   {error&&<p role="alert">{error}</p>}
@@ -64,23 +75,31 @@ export function RestaurantProfile({api,id,run,busy,offline}){
    <label>Descripción<textarea rows={3} maxLength={500} {...field('description')}/></label>
    <label>Dirección<input maxLength={250} {...field('address')}/></label>
    <RestaurantLocationPicker key={id} point={{latitude:profile.latitude,longitude:profile.longitude}}
-    disabled={busy||offline} onChange={point=>setProfile(current=>({...current,latitude:point?.latitude??null,longitude:point?.longitude??null}))}/>
+    disabled={disabled} onChange={point=>{setSaved(false);setProfile(current=>({...current,latitude:point?.latitude??null,longitude:point?.longitude??null}))}}/>
    <fieldset className="dvl-options"><legend>Horarios publicados · hora de Honduras</legend>
-    {weekdays.map((day,index)=><div className="dvl-row dvl-hours" key={day}>
-     <label className="dvl-favorite-filter"><input type="checkbox" checked={Boolean(profile.hours[index])}
-      onChange={event=>changeHours(index,event.target.checked?['08:00','17:00']:null)}/>{day}</label>
-     {profile.hours[index]&&<div className="dvl-inline">{['Apertura','Cierre'].map((label,point)=><label key={label}>{label}
-      <input aria-label={day+' '+label.toLowerCase()} type="time" value={profile.hours[index][point]}
-       onChange={event=>changeHours(index,profile.hours[index].map((time,i)=>i===point?event.target.value:time))} required/>
-     </label>)}</div>}
-    </div>)}
+    {weekdays.map((day,index)=>{
+     const hours=profile.hours[index],open=expanded.has(index);
+     return <div className="dvl-stack dvl-hours-day" key={day}>
+      <div className="dvl-row dvl-hours">
+       <label className="dvl-favorite-filter"><input type="checkbox" checked={Boolean(hours)} disabled={disabled}
+        onChange={event=>{const enabled=event.target.checked;changeHours(index,enabled?['08:00','17:00']:null);toggleDay(index,enabled)}}/>{day}</label>
+       {hours?<button type="button" className="dvl-action secondary" disabled={disabled} aria-label={day+' · '+(open?'Plegar':'Editar')+' horario'}
+        aria-expanded={open} aria-controls={'dvl-restaurant-hours-'+index} onClick={()=>toggleDay(index)}>{hours[0]} a {hours[1]} · {open?'Plegar':'Editar'}</button>:<small className="dvl-muted">Cerrado</small>}
+      </div>
+      {hours&&<div id={'dvl-restaurant-hours-'+index} hidden={!open}><div className="dvl-inline">{['Apertura','Cierre'].map((label,point)=><label key={label}>{label}
+       <input aria-label={day+' '+label.toLowerCase()} type="time" value={hours[point]} disabled={disabled}
+        onChange={event=>changeHours(index,hours.map((time,i)=>i===point?event.target.value:time))} required/>
+      </label>)}</div></div>}
+     </div>;
+    })}
    </fieldset>
    <fieldset className="dvl-options"><legend>Métodos que registra Caja</legend>
     {Object.entries(labels).map(([value,label])=><label key={value} className="dvl-favorite-filter"><input type="checkbox"
-     checked={profile.paymentMethods.includes(value)} onChange={event=>setProfile({...profile,paymentMethods:event.target.checked?
-      [...profile.paymentMethods,value]:profile.paymentMethods.filter(item=>item!==value)})}/>{label}</label>)}
+     checked={profile.paymentMethods.includes(value)} disabled={disabled} onChange={event=>{setSaved(false);setProfile({...profile,paymentMethods:event.target.checked?
+      [...profile.paymentMethods,value]:profile.paymentMethods.filter(item=>item!==value)})}}/>{label}</label>)}
    </fieldset>
-   <button className="dvl-action" disabled={busy||offline||!profile.paymentMethods.length}>Guardar perfil</button>
+   <button className="dvl-action" disabled={disabled||!profile.paymentMethods.length}>{saving?'Guardando…':'Guardar perfil'}</button>
+   {saved&&<p role="status">Perfil guardado.</p>}
   </form>}
  </section>;
 }

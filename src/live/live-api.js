@@ -91,7 +91,7 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   sendMessage:(id,channel,message,key)=>request('/api/v1/orders/'+s(id)+'/chat/'+s(channel),{method:'POST',key,body:{message}}),
   claim:id=>request('/api/v1/orders/'+s(id)+'/claim'),
   sendClaim:(id,category,message)=>request('/api/v1/orders/'+s(id)+'/claim',{method:'POST',body:{category,message}}),
-  pushIdentity:()=>request('/api/v1/push/identity',{method:'POST'}),
+  pushIdentity:(nativeRole)=>request('/api/v1/push/identity',{method:'POST',...(nativeRole?{body:{nativeRole}}:{})}),
   revokeAccessSessions:()=>request('/api/v1/auth/revoke-sessions',{method:'POST'}),
   logout:()=>request('/api/v1/auth/logout',{method:'POST'}),
   publicSpots:()=>request('/api/v1/catalog/spots',{auth:false}),

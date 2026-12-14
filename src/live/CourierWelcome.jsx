@@ -16,6 +16,14 @@ export default function CourierWelcome({api,accountEnabled,accessReady,publicAut
  const [mode,setMode]=useState(initialMode),[notice,setNotice]=useState('');
  const heading=useRef(null),actions=useRef(null),previous=useRef(null);
  useEffect(()=>{
+  let meta=document.querySelector('meta[name="theme-color"]'),created=false;
+  if(!meta){meta=document.createElement('meta');meta.name='theme-color';document.head.append(meta);created=true}
+  const previousColor=meta.getAttribute('content');
+  meta.setAttribute('content','#151520');
+  return()=>{if(created)meta.remove();else if(previousColor===null)meta.removeAttribute('content');else meta.setAttribute('content',previousColor)};
+ },[]);
+
+ useEffect(()=>{
   if(mode)heading.current?.focus();
   else if(previous.current)actions.current?.querySelector('[data-mode="'+previous.current+'"]')?.focus();
  },[mode]);

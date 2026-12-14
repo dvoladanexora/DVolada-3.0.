@@ -26,7 +26,8 @@ import {createPortal} from 'react-dom';
 import {ShoppingBag,Store,Bike,ShieldCheck,ShoppingCart,History,Users,Home,LogOut,RefreshCw,WifiOff,ArrowRight,Package,CheckCircle2,ChefHat,BookOpen,Wallet,Settings,Receipt} from 'lucide-react';
 import {createLiveApi,LiveApiError} from './live-api.js';
 import './live.css';
-import { enableQaPush, disableQaPush } from './onesignal-push.js';
+import { enableQaPush, disableQaPush, hasQaPushPreference, QA_PUSH_PREFERENCE, androidPushShell } from './onesignal-push.js';
+import {nativePushAvailable,hasNativePushPreference,enableNativePush,disableNativePush,refreshNativePush} from './native-push.js';
 import {applyDvoladaTheme} from '../theme-policy.js';
 import ClientAccess,{ClientCodes} from './ClientAccess.jsx';
 import GoogleAdminSignIn from './GoogleAdminSignIn.jsx';
@@ -178,6 +179,15 @@ export default function LiveApp({CustomerHome,audience}){
  const [flashEnabled,setFlashEnabled]=useState(false),[flashOffers,setFlashOffers]=useState([]),[flashSelection,setFlashSelection]=useState(null);
  const [favoriteIds,setFavoriteIds]=useState([]),[onlyFavorites,setOnlyFavorites]=useState(false);
  const [session,setSession]=useState(null),[accessCode,setAccessCode]=useState('');
+ const pushOwner=audienceShell&&['customer','restaurant','courier'].includes(audience)&&session?.user?.id?audience+':'+session.user.id:null;
+ const pushOwnerRef=useRef(null);
+ pushOwnerRef.current=pushOwner;
+ useEffect(()=>{
+  const read=()=>setPushEnabled(nativePushAvailable()?hasNativePushPreference(pushOwner):Boolean(pushConfig?.enabled&&hasQaPushPreference(pushOwner,pushConfig)));
+  const changed=event=>{if(event.key===QA_PUSH_PREFERENCE||event.key===null)read()};
+  read();window.addEventListener('storage',changed);window.addEventListener('focus',read);
+  return()=>{window.removeEventListener('storage',changed);window.removeEventListener('focus',read)};
+ },[pushOwner,pushConfig]);
  const [status,setStatus]=useState(''),[error,setError]=useState(''),[refreshWarning,setRefreshWarning]=useState('');
  const [scope,setScope]=useState(audienceShell?null:'customer'),[restaurants,setRestaurants]=useState([]),[products,setProducts]=useState([]);
  const [shoppingRestaurant,setShoppingRestaurant]=useState(''),[cart,setCart]=useState([]),[catalogTerm,setCatalogTerm]=useState('');
@@ -227,6 +237,7 @@ export default function LiveApp({CustomerHome,audience}){
  },[configured,controlView,audience]);
 
  const endLocalSession=useCallback(()=>{
+  pushOwnerRef.current=null;
   sessionRef.current=null;menuRequest.current++;
   setNewCodes(null);setSupport(null);setFlashOffers([]);setFlashSelection(null);setFavoriteIds([]);setOnlyFavorites(false);
   setSession(null);setScope(audienceShell?null:'customer');setSelectedRestaurantId('');
@@ -279,9 +290,10 @@ export default function LiveApp({CustomerHome,audience}){
   if(!(error instanceof LiveApiError)||error.status!==401)return false;
   endLocalSession();
   setError('La sesión venció. Iniciá sesión nuevamente.');
-  if(pushConfig?.enabled)disableQaPush(pushConfig).catch(()=>{});
+  if(pushConfig?.enabled)disableQaPush(pushConfig,pushOwner).catch(()=>{});
+  if(!controlView&&nativePushAvailable())disableNativePush().catch(()=>{});
   return true;
- },[endLocalSession,pushConfig]);
+ },[endLocalSession,pushConfig,pushOwner,controlView]);
 
  const panelRef=useRef(null),latestRead=useRef(0);
  if(panelRef.current?.scope!==scope||panelRef.current?.restaurantId!==selectedRestaurantId){
@@ -327,6 +339,24 @@ export default function LiveApp({CustomerHome,audience}){
   }
  },[api,scope,selectedRestaurantId,session,restaurantTab,historyCursor]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
+ const androidAlerts=androidPushShell();
+ useEffect(()=>{
+  if(!pushOwner||!nativePushAvailable())return;
+  let active=true;
+  const refresh=()=>refreshNativePush(()=>api.pushIdentity(pushOwner.split(':')[0]),pushOwner,()=>active&&pushOwnerRef.current===pushOwner).catch(error=>{
+   if(error.status===401){disableNativePush().catch(()=>{});setPushEnabled(false);}
+  });
+  refresh();const timer=setInterval(refresh,240000);
+  return()=>{active=false;clearInterval(timer)};
+ },[pushOwner,api]);
+ const pushActions=!pushOwner?null:nativePushAvailable()?<>
+  <Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>{pushEnabled?'Desactivar notificaciones':'Activar notificaciones de Android'}</Action>
+  <small className="dvl-muted">Avisos push de pedidos para esta cuenta. La recepción debe comprobarse en el teléfono.</small>
+ </>:androidAlerts==='settings'?<>
+  <a className="dvl-action secondary" href="dvolada-native:notification-settings">Permiso y prueba de Android</a>
+  <small className="dvl-muted">Prueba local del teléfono. Los avisos de pedidos aún no están activados en Android.</small>
+ </>:androidAlerts==='upgrade'?<small className="dvl-muted">Notificaciones de Android: disponible en una próxima APK.</small>
+  :pushConfig?.enabled?<Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>{pushEnabled?'Desactivar notificaciones':'Activar notificaciones'}</Action>:null;
  const cartAccount=session&&(audienceShell?scope==='customer':session.user?.role==='customer'&&!session.restaurants?.length)?session.user.id:null;
  useEffect(()=>{
   if(cartAccount)writeCart(cartAccount,{restaurantId:cartRestaurantId,items:cart,pendingKey,coupon:appliedCoupon,flash:flashSelection});
@@ -450,32 +480,46 @@ export default function LiveApp({CustomerHome,audience}){
   }
  }
  async function setQaPush(enabled){
-  if(busy||offline)return;
+  if(busy||offline||!pushOwner)return;
+  const owner=pushOwner;
   setBusy(true);setError('');
   try{
-   if(!enabled){
-    await disableQaPush(pushConfig);
+   if(nativePushAvailable()){
+    if(!enabled){await disableNativePush();setPushEnabled(false);setStatus('Notificaciones desactivadas en esta app.');}
+    else{
+     const result=await enableNativePush(()=>api.pushIdentity(owner.split(':')[0]),owner,()=>pushOwnerRef.current===owner);
+     setPushEnabled(['enabled','pending'].includes(result.status));
+     setStatus({enabled:'Avisos activados para tu cuenta. Falta comprobar la recepción en el teléfono.',pending:'Permiso activo; Android está registrando este teléfono.',blocked:'Android no tiene permiso de notificaciones. Revisá los ajustes de la app.','session-changed':'Tu sesión cambió. Volvé a activar los avisos.'}[result.status]);
+    }
+   }else if(!enabled){
+    await disableQaPush(pushConfig,owner);
     setPushEnabled(false);setStatus('Notificaciones desactivadas en este navegador.');
    }else{
-    const result=await enableQaPush(pushConfig,()=>api.pushIdentity());
+    const result=await enableQaPush(pushConfig,()=>api.pushIdentity(),owner,()=>pushOwnerRef.current===owner);
     setPushEnabled(result.status==='enabled');
     setStatus({
      enabled:'Notificaciones activadas para tu cuenta.',
      pending:'Suscripción pendiente. Revisá el permiso del navegador.',
      blocked:'Permiso de notificaciones denegado en el navegador.',
      unsupported:'Este navegador no admite notificaciones.',
-     'install-ios':'En iPhone, instalá Dvolada en la pantalla de inicio.',
+     'install-ios':'En iPhone, elegí Compartir → Añadir a pantalla de inicio y activá los avisos desde esa app.',
+     'session-changed':'Tu sesión cambió. Volvé a activar las notificaciones si las necesitás.',
     }[result.status]||'Notificaciones aún no configuradas.');
    }
   }catch(e){setError(errorLabel(e))}
   finally{setBusy(false)}
  }
  async function logout(everywhere=false){
+  const owner=pushOwner;pushOwnerRef.current=null;
   setBusy(true);
   try{
    let pushFailure=false;
+   if(pushOwner&&nativePushAvailable()){
+    // Do not end the authenticated session until Android acknowledges opt-out.
+    await disableNativePush();setPushEnabled(false);
+   }
    if(pushConfig?.enabled){
-    try{await disableQaPush(pushConfig)}catch{pushFailure=true}
+    try{await disableQaPush(pushConfig,owner)}catch{pushFailure=true}
     setPushEnabled(false);
    }
    if(sessionRef.current)await (everywhere?api.revokeAccessSessions():api.logout());
@@ -715,7 +759,7 @@ export default function LiveApp({CustomerHome,audience}){
    supportView:null,communicationHub:true,
    displayName:session.user.displayName,rename:async name=>{const data=await run(()=>api.renameClient(name),{refresh:false});if(data)setSession(old=>({...old,user:{...old.user,displayName:name}}));return Boolean(data)},
    logout:()=>logout(),application:accountEnabled?<>{!audienceShell&&<CourierApplication api={api} busy={busy} offline={offline} account={cartAccount} run={run}/>} {publicAuth&&<AccountBiometrics api={api} busy={busy} offline={offline} run={run} errorLabel={errorLabel}/>}</>:null,
-   notifications:pushConfig?.enabled?<div className="dvl-inline"><Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>{pushEnabled?'Desactivar notificaciones':'Activar notificaciones'}</Action></div>:null,
+   notifications:pushActions?<div className="dvl-inline">{pushActions}</div>:null,
    notice:<><ClientCodes codes={newCodes} close={()=>setNewCodes(null)}/>{offline&&<WaitOrError message="Sin conexión. No se pueden enviar pedidos." warning/>}<WaitOrError message={error} warning/><WaitOrError message={status}/><WaitOrError message={refreshWarning}/></>
   };
   return <><CustomerHome key={cartAccount} connected customerId={cartAccount} initialPage={initialPage} liveCustomer={liveCustomer} onSignOut={()=>logout()}/>{support&&(support.order||orders.some(o=>o.id===support.id))&&<ClientSupport key={support.id+support.mode} mode={support.mode} order={support.order||orders.find(o=>o.id===support.id)} api={api} offline={offline} close={()=>setSupport(null)} onSessionError={handleSessionError}/>}<CommunicationHub key={'comms-'+cartAccount} role="customer" orders={orders} api={api} offline={offline} openChat={(order,mode)=>setSupport({id:order.id,order,mode})} chatOpen={Boolean(support)} onSessionError={handleSessionError}/></>;
@@ -776,10 +820,7 @@ export default function LiveApp({CustomerHome,audience}){
    {(!adminMode||availableScopes.length>1)&&<nav className="dvl-roles" aria-label={audienceShell?'Acciones de esta aplicación':'Paneles autorizados'}>{!audienceShell&&availableScopes.map(s=><button key={s} className={scope===s?'active':''}
     onClick={()=>{setScope(s);setError('');setSupport(null);setSelectedPin(null);setOrderDetail(null)}}>{s==='customer'?<ShoppingBag size={17}/>:s==='restaurant'?<Store size={17}/>:s==='courier'?<Bike size={17}/>:<ShieldCheck size={17}/>} {roles[s]}</button>)}
     {!adminMode&&<Action kind="secondary" disabled={busy||offline} onClick={()=>run(()=>load(scope,selectedRestaurantId),{refresh:false})}><RefreshCw size={15}/> Actualizar</Action>}
-    {pushConfig?.enabled&&<>
-     {!pushEnabled&&<Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(true)}>Activar notificaciones</Action>}
-     <Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(false)}>Desactivar notificaciones</Action>
-    </>}
+    {pushActions}
    </nav>}
     {session&&['customer','restaurant','courier'].includes(scope)&&<CommunicationHub key={session.user.id+scope} role={scope} orders={orders} api={api} offline={offline} restaurantId={selectedRestaurantId} canChat={scope!=='restaurant'||canManage} openChat={(order,mode)=>setSupport({id:order.id,order,mode})} chatOpen={Boolean(support)} onSessionError={handleSessionError}/>}
     {support&&(support.order||orders.some(order=>order.id===support.id))&&<ClientSupport key={support.id+support.mode}

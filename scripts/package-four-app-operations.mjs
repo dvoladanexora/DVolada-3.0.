@@ -1,0 +1,14 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {build} from 'esbuild';
+import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+const [source,target]=process.argv.slice(2);
+if(!source||!target||source===target)throw Error('Provide source and distinct output');
+const base=await readFile(source,'utf8');
+if([...base.matchAll(/^export default /gm)].length!==1||base.includes('__dvFourAppOpsEntry')||!base.includes('__dvSpotInbox')||!base.includes('courier-email'))throw Error('Review the deployed QA baseline');
+const css=await readFile('staging/four-app-polish.css','utf8'),script=await readFile('staging/control-operations-ui.js','utf8');
+const {outputFiles}=await build({stdin:{contents:`import {wrapFourAppOperations} from './staging/qa-four-app-operations.mjs';export function wrap(base){return wrapFourAppOperations(base,${JSON.stringify({css,script})})}`,resolveDir:process.cwd()},bundle:true,format:'iife',globalName:'__dvFourAppOpsEntry',write:false,minify:true});
+const output=base.replace(/^export default /m,'const __dvFourAppOpsBase=')+'\n'+outputFiles[0].text+'\nexport default __dvFourAppOpsEntry.wrap(__dvFourAppOpsBase);\n';
+const compressedBytes=gzipSync(output).length;if(compressedBytes>3*1024*1024)throw Error('Worker size limit');
+const sha=s=>createHash('sha256').update(s).digest('hex');
+await writeFile(target,output);await writeFile(target+'.adapter.mjs',outputFiles[0].text);await writeFile(target+'.json',JSON.stringify({baseSha256:sha(base),outputSha256:sha(output),compressedBytes},null,2)+'\n');

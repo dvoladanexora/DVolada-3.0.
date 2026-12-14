@@ -72,7 +72,7 @@ async function spotPayments(req,env,actor,id){
  if(!saved.meta.changes){const existing=await env.DB.prepare('SELECT * FROM spot_receipts WHERE id=?').bind(paymentId).first();if(existing)return matchReceipt(existing,'spot_id',id,fields,paid);throw new ApiError(409,'FINANCE_BALANCE_CHANGED')}
  return {ok:true};
 }
-async function spots(req,env,actor,id){
+async function spots(req,env,actor,id,requestId=null){
  if(req.method==='GET'&&!id)return {spots:(await rows(env.DB.prepare('SELECT '+spotFields+' FROM commercial_spots ORDER BY created_at DESC LIMIT 200')))};
  if(id&&req.method==='GET'){
   const row=await env.DB.prepare('SELECT mime,image_base64 FROM commercial_spots WHERE id=?').bind(id).first();
@@ -92,10 +92,12 @@ async function spots(req,env,actor,id){
  const duration=requireInteger(d.durationSeconds,5,30,'duration'),link=safeLink(d.link),price=amount(d.priceMinor),paid=requireInteger(d.paidMinor,0,price,'paid');
  let mime=null;if(d.imageBase64!==undefined){try{if(typeof d.imageBase64==='string'&&d.imageBase64.length<=163840)mime=photoType(atob(d.imageBase64))}catch{}if(!mime)throw new ApiError(400,'INVALID_PHOTO')}
  if(!id&&!mime)throw new ApiError(400,'INVALID_PHOTO');
- const key=id||crypto.randomUUID();let stmt;
+ const key=id||requestId||crypto.randomUUID();let stmt;
+ const matches=row=>row&&row.advertiser===advertiser&&row.title===title&&row.placement===placement&&row.starts_at===start&&row.ends_at===end&&row.duration_seconds===duration&&row.link===link&&row.price_minor===price&&row.image_base64===d.imageBase64;
+ if(requestId){const old=await env.DB.prepare('SELECT * FROM commercial_spots WHERE id=?').bind(key).first();if(old){if(!matches(old))throw new ApiError(409,'REQUEST_ALREADY_PUBLISHED');return {id:key,active:old.active,replayed:true}}}
  if(id){const version=requireInteger(d.version,1,2147483646,'version');stmt=env.DB.prepare('UPDATE commercial_spots SET advertiser=?,title=?,placement=?,starts_at=?,ends_at=?,duration_seconds=?,link=?,price_minor=?,paid_minor=?,image_base64=COALESCE(?,image_base64),mime=COALESCE(?,mime),version=version+1 WHERE id=? AND version=? AND paid_minor=?').bind(advertiser,title,placement,start,end,duration,link,price,paid,d.imageBase64??null,mime,key,version,paid)}
- else stmt=env.DB.prepare('INSERT INTO commercial_spots(id,advertiser,title,placement,starts_at,ends_at,duration_seconds,link,price_minor,paid_minor,image_base64,mime) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(key,advertiser,title,placement,start,end,duration,link,price,paid,d.imageBase64,mime);
- const [r]=await env.DB.batch([stmt,audit(env,actor,id?'spot_updated':'spot_created',key,{price,paid,placement,start,end})]);if(!r.meta.changes){if(id&&await env.DB.prepare('SELECT 1 FROM commercial_spots WHERE id=? AND version=? AND paid_minor>?').bind(id,d.version,paid).first())throw new ApiError(409,'SPOT_PAYMENT_REDUCTION');if(id&&await env.DB.prepare('SELECT 1 FROM commercial_spots WHERE id=? AND version=? AND paid_minor<?').bind(id,d.version,paid).first())throw new ApiError(409,'SPOT_USE_RECEIPT');throw new ApiError(409,'ADMIN_ACCOUNT_CHANGED')}return {id:key};
+ else stmt=env.DB.prepare('INSERT INTO commercial_spots(id,advertiser,title,placement,starts_at,ends_at,duration_seconds,link,price_minor,paid_minor,image_base64,mime,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(key,advertiser,title,placement,start,end,duration,link,price,paid,d.imageBase64,mime,requestId?1:0);
+ const [r]=await env.DB.batch([stmt,audit(env,actor,id?'spot_updated':'spot_created',key,{price,paid,placement,start,end})]);if(!r.meta.changes){if(requestId){const old=await env.DB.prepare('SELECT * FROM commercial_spots WHERE id=?').bind(key).first();if(matches(old))return {id:key,active:old.active,replayed:true};throw new ApiError(409,'REQUEST_ALREADY_PUBLISHED')}if(id&&await env.DB.prepare('SELECT 1 FROM commercial_spots WHERE id=? AND version=? AND paid_minor>?').bind(id,d.version,paid).first())throw new ApiError(409,'SPOT_PAYMENT_REDUCTION');if(id&&await env.DB.prepare('SELECT 1 FROM commercial_spots WHERE id=? AND version=? AND paid_minor<?').bind(id,d.version,paid).first())throw new ApiError(409,'SPOT_USE_RECEIPT');throw new ApiError(409,'ADMIN_ACCOUNT_CHANGED')}return {id:key,...(requestId?{active:1}:{})};
 }
 async function contract(req,env,actor,id,payment){
  const restaurant=await env.DB.prepare('SELECT id,plan FROM restaurants WHERE id=?').bind(id).first();if(!restaurant)throw new ApiError(404,'RESTAURANT_NOT_FOUND');
@@ -208,4 +210,14 @@ export async function rateCourier(req,env,actor,id){
  const result=await env.DB.prepare("INSERT INTO courier_ratings(order_id,customer_id,courier_id,stars) SELECT id,customer_id,courier_id,? FROM online_orders WHERE id=? AND customer_id=? AND status='Entregado' AND delivery_method='delivery' AND courier_id IS NOT NULL ON CONFLICT(order_id) DO NOTHING").bind(stars,id,actor.userId).run();
  if(!result.meta.changes){const old=await env.DB.prepare('SELECT stars FROM courier_ratings WHERE order_id=? AND customer_id=?').bind(id,actor.userId).first();if(old?.stars===stars)return {stars,replayed:true};throw new ApiError(409,'RATING_NOT_AVAILABLE')}
  return {stars};
+}
+
+export async function publishRequestedSpot(req,env,actor,id){
+ requireRole(actor,'platform_admin');
+ if(!actor.googleAdmin&&!actor.privilegedPasskey)throw new ApiError(403,'ROLE_FORBIDDEN');
+ id=requireUuid(id);
+ const row=await env.DB.prepare('SELECT status FROM dv_spot_requests WHERE id=?').bind(id).first();
+ if(!row)throw new ApiError(404,'NOT_FOUND');
+ if(row.status!=='accepted')throw new ApiError(409,'REQUEST_NOT_ACCEPTED');
+ return spots(req,env,actor,null,id);
 }

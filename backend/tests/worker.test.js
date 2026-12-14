@@ -6,10 +6,11 @@ import {generateKeyPairSync,randomBytes,randomUUID,verify,createHash,sign} from 
 import {isoCBOR} from '@simplewebauthn/server/helpers';
 import worker from '../src/index.js';
 import {drainQaOrderPush,qaPushAudience} from '../src/qa-order-push.js';
+import {publishRequestedSpot} from '../src/commercial-control.js';
 import {hmacHex} from '../src/security.js';
 import {exchangeFirebase,verifyFirebaseIdToken} from '../src/firebase-identity.js';
 
-const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql','0042_product_description.sql','0046_courier_email_onboarding.sql'].map(file=>
+const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql','0042_product_description.sql','0046_courier_email_onboarding.sql','0055_qa_spot_requests.sql'].map(file=>
  readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 const PEPPER='test-session-pepper-only-not-production-123456789012345';
 const PIN_SECRET='test-pin-secret-only-not-production-987654321098765';
@@ -561,7 +562,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  await drainQaOrderPush(f.env,fetcher);
  assert.equal(sent.length,0);
  Object.assign(f.env,{
-  QA_ORDER_PUSH_ENABLED:'true', QA_ONESIGNAL_REST_API_KEY:'mock-only', QA_ONESIGNAL_APP_ID:randomUUID(),
+  DVOLADA_QA_HOST:'dvolada-qa.dvoladanexora.workers.dev', QA_ORDER_PUSH_ENABLED:'true', QA_ONESIGNAL_REST_API_KEY:'mock-only', QA_ONESIGNAL_APP_ID:randomUUID(),
   QA_ONESIGNAL_ORIGIN:'https://dvolada-qa.dvoladanexora.workers.dev', QA_ONESIGNAL_IDENTITY_VERIFIED:'true',
   QA_ONESIGNAL_SIGNING_KEY:privateKey.export({format:'pem',type:'pkcs8'}),
  });
@@ -2224,4 +2225,28 @@ test('public customer storefront reads saved profile and both images only for vi
  f.DB.db.prepare("UPDATE restaurants SET online_state='closed' WHERE id=?").run(id);
  assert.equal((await get('photos/'+id+'?storefront=logo')).status,404);
  assert.equal((await get('restaurants/'+id+'/products')).status,404);
+});
+
+
+test('approved advertising request publishes exactly one scheduled image and preserves later pauses',async()=>{
+ const f=await fixture(),id=randomUUID(),now=Math.floor(Date.now()/1000);
+ const actor={userId:f.tokens.platformAdmin.id,role:'platform_admin',googleAdmin:true};
+ f.DB.db.prepare("INSERT INTO dv_spot_requests(id,requester,business,business_key,phone,placement,status) VALUES(?,?,?,?,?,?,'pending')").run(id,'Solicitante ficticio','Comercio ficticio','comercio ficticio','+50498765432','carousel');
+ const data={advertiser:'Comercio ficticio',title:'Publicidad de prueba',placement:'carousel',startsAt:now-60,endsAt:now+3600,durationSeconds:5,link:'https://example.com/',priceMinor:10000,paidMinor:0,imageBase64:Buffer.from([255,216,255,217]).toString('base64')};
+ const req=(body=data)=>new Request('https://api.example.test/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ await assert.rejects(()=>publishRequestedSpot(req(),f.env,{...actor,role:'customer'},id),e=>e.status===403);
+ await assert.rejects(()=>publishRequestedSpot(req(),f.env,{...actor,googleAdmin:false},id),e=>e.status===403);
+ await assert.rejects(()=>publishRequestedSpot(req(),f.env,actor,id),e=>e.status===409&&e.code==='REQUEST_NOT_ACCEPTED');
+ f.DB.db.prepare("UPDATE dv_spot_requests SET status='accepted' WHERE id=?").run(id);
+ await assert.rejects(()=>publishRequestedSpot(req({...data,imageBase64:'invalid'}),f.env,actor,id),e=>e.status===400);
+ const results=await Promise.all([publishRequestedSpot(req(),f.env,actor,id),publishRequestedSpot(req(),f.env,actor,id)]);
+ assert.ok(results.every(x=>x.id===id&&x.active===1));
+ assert.equal(f.DB.db.prepare('SELECT COUNT(*) n FROM commercial_spots WHERE id=?').get(id).n,1);
+ assert.equal((await f.call('/api/v1/catalog/spots')).body.spots[0].title,data.title);
+ const image=await f.call('/api/v1/admin/control/spots/'+id,{by:'platformAdmin'});assert.equal(image.body.imageBase64,data.imageBase64);
+ await assert.rejects(()=>publishRequestedSpot(req({...data,title:'Otro anuncio'}),f.env,actor,id),e=>e.status===409&&e.code==='REQUEST_ALREADY_PUBLISHED');
+ f.DB.db.prepare('UPDATE commercial_spots SET active=0,paid_minor=5000,version=version+1 WHERE id=?').run(id);
+ const replay=await publishRequestedSpot(req(),f.env,actor,id);assert.equal(replay.replayed,true);assert.equal(replay.active,0);
+ assert.equal(f.DB.db.prepare('SELECT paid_minor FROM commercial_spots WHERE id=?').get(id).paid_minor,5000);
+ assert.equal((await f.call('/api/v1/catalog/spots')).body.spots.length,0);
 });

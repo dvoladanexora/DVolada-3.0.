@@ -19,3 +19,15 @@ test('never renders untrusted error detail or claims a duplicate phone',()=>{
   assert.doesNotMatch(restaurantApplicationError(error),/secret details|ya está registrado/);
  }
 });
+
+test('restaurant app sends affiliation publicly without dropping its private role elsewhere',async()=>{
+ const {createLiveApi}=await import('../src/live/live-api.js');
+ const calls=[];
+ const api=createLiveApi({baseUrl:'https://example.test',getSessionToken:()=>'synthetic-auth-token',
+  restaurantAccess:true,fetchImpl:async(url,init)=>{calls.push({url,init});return Response.json({received:true})}});
+ await api.submitRestaurantApplication({phone:'+50420000001'},'retry-1');
+ await api.submitAppReport('restaurant',{summary:'Ejemplo'},'retry-2');
+ assert.equal(calls[0].init.headers['X-Dvolada-Restaurant'],undefined);
+ assert.equal(calls[0].init.headers['Idempotency-Key'],'retry-1');
+ assert.equal(calls[1].init.headers['X-Dvolada-Restaurant'],'1');
+});

@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' }
+def firebaseConfig = System.getenv('DVOLADA_FIREBASE_CLIENT_CONFIG')
+// Client configuration only. Service-account JSON and REST keys never belong here.
+if (firebaseConfig) {
+    def clientConfig = new groovy.json.JsonSlurper().parse(file(firebaseConfig))
+    if (clientConfig.private_key || clientConfig.project_info?.project_id != 'dvolada-pruebas' || !(clientConfig.client instanceof List)) {
+        throw new GradleException('Use solo google-services.json de cliente de Dvolada Pruebas; nunca una clave de cuenta de servicio.')
+    }
+    copy { from firebaseConfig; into projectDir; rename { 'google-services.json' } }
+    apply plugin: 'com.google.gms.google-services'
+}
+android {
+    namespace 'hn.nexora.dvolada.mobile'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        minSdk 23
+        targetSdk 36
+        versionCode 6
+        versionName '1.0.5'
+        buildConfigField 'String', 'ONESIGNAL_APP_ID', '"c16481f6-d40e-4e07-bb2e-e8d9ebb406f2"'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        qa {
+            storeFile file(System.getenv('DVOLADA_ANDROID_KEYSTORE') ?: '/nonexistent/private-key')
+            storePassword System.getenv('DVOLADA_ANDROID_KEY_PASSWORD')
+            keyAlias 'control'
+            keyPassword System.getenv('DVOLADA_ANDROID_KEY_PASSWORD')
+        }
+    }
+    signingConfigs {
+        controlQa {
+            storeFile file(System.getenv('DVOLADA_CONTROL_KEYSTORE') ?: '/nonexistent/private-control-key')
+            storePassword System.getenv('DVOLADA_CONTROL_KEY_PASSWORD')
+            keyAlias 'control'
+            keyPassword System.getenv('DVOLADA_CONTROL_KEY_PASSWORD')
+        }
+    }
+    buildTypes { release { minifyEnabled false } }
+    flavorDimensions += 'role'
+    productFlavors {
+        customer { dimension 'role'; signingConfig signingConfigs.qa; applicationId 'hn.nexora.dvolada.cliente.pruebas'; resValue 'string','app_name','Dvolada Cliente (Pruebas)'; buildConfigField 'String','ROLE','"customer"'; buildConfigField 'String','ENTRY','"/cliente/cuenta/"' }
+        restaurant { dimension 'role'; signingConfig signingConfigs.qa; applicationId 'hn.nexora.dvolada.restaurantes.pruebas'; resValue 'string','app_name','Dvolada Restaurantes (Pruebas)'; buildConfigField 'String','ROLE','"restaurant"'; buildConfigField 'String','ENTRY','"/restaurantes/"' }
+        courier { dimension 'role'; signingConfig signingConfigs.qa; applicationId 'hn.nexora.dvolada.repartidores.pruebas'; resValue 'string','app_name','Dvolada Repartidores (Pruebas)'; buildConfigField 'String','ROLE','"courier"'; buildConfigField 'String','ENTRY','"/repartidores/"' }
+        control { dimension 'role'; signingConfig signingConfigs.controlQa; versionCode 7; versionName '1.0.6'; applicationId 'hn.nexora.dvoladacontrol'; resValue 'string','app_name','Dvolada Control'; buildConfigField 'String','ROLE','"control"'; buildConfigField 'String','ENTRY','"/cuenta"' }
+    }
+    sourceSets { main.java.srcDirs += '../../android-shared/src' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8; coreLibraryDesugaringEnabled true }
+}
+dependencies {
+    implementation 'com.onesignal:core:5.11.1'
+    implementation 'com.onesignal:notifications:5.11.1'
+    implementation 'androidx.webkit:webkit:1.14.0'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+}
+

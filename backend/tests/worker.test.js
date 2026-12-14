@@ -9,7 +9,7 @@ import {drainQaOrderPush,qaPushAudience} from '../src/qa-order-push.js';
 import {hmacHex} from '../src/security.js';
 import {exchangeFirebase,verifyFirebaseIdToken} from '../src/firebase-identity.js';
 
-const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql','0042_product_description.sql'].map(file=>
+const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql','0042_product_description.sql','0045_control_report_push.sql'].map(file=>
  readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 const PEPPER='test-session-pepper-only-not-production-123456789012345';
 const PIN_SECRET='test-pin-secret-only-not-production-987654321098765';
@@ -2134,4 +2134,66 @@ test('dish description is optional, editable, length-limited and returned in the
  assert.equal((await put('PATCH',{description:'x'.repeat(221)},uri+'/'+id)).status,400);
  assert.equal((await put('PATCH',{description:''},uri+'/'+id)).status,200);
  assert.equal((await show()).description,'');
+});
+
+test('control report push enrolls paired allowlisted admin sessions only and never duplicates a report',async()=>{
+ const {controlReportPushIdentity,drainQaControlReportPush,controlPushIdentityPath}=await import('../src/qa-control-report-push.js');
+ const f=await fixture(), origin='https://dvolada-qa.dvoladanexora.workers.dev';
+ const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ Object.assign(f.env,{
+  DVOLADA_QA_HOST:new URL(origin).hostname,GOOGLE_ADMIN_ONLY:'true',
+  GOOGLE_ADMIN_EMAILS:'owner.mock@gmail.com',GOOGLE_ADMIN_CLIENT_ID:'local.apps.googleusercontent.com',
+  QA_ONESIGNAL_APP_ID:randomUUID(), QA_ONESIGNAL_ORIGIN:origin,
+  QA_ONESIGNAL_SIGNING_KEY:privateKey.export({format:'pem',type:'pkcs8'}),
+  QA_ONESIGNAL_IDENTITY_VERIFIED:'true', QA_CONTROL_REPORT_PUSH_ENABLED:'true',
+  QA_ONESIGNAL_REST_API_KEY:'mock-only'
+ });
+ const owner=f.tokens.platformAdmin;
+ const put=async(label,email,device,revoked=null)=>{
+  const t=randomBytes(32).toString('base64url'),id=randomUUID(),u=label==='owner'?owner.id:(await f.user(label,'platform_admin')).id;
+  f.DB.db.prepare("UPDATE users SET verified_email=?,firebase_uid=? WHERE id=?").run(email,'google-admin:'+randomUUID(),u);
+  f.DB.db.prepare("INSERT INTO auth_sessions(id,user_id,token_hash,device_label,expires_at,revoked_at) VALUES(?,?,?,?,unixepoch()+3600,?)")
+   .run(id,u,await hmacHex(PEPPER,'google-control:v1:session:'+t),device,revoked);
+  return {id,t};
+ };
+ const native=await put('owner','owner.mock@gmail.com','Dvolada Control Android');
+ const web=await put('owner','owner.mock@gmail.com','Browser');
+ const outside=await put('outsider','other.mock@gmail.com','Dvolada Control Android');
+ const invoke=(t,host=origin,from=origin)=>controlReportPushIdentity(new Request(host+controlPushIdentityPath,{
+  method:'POST',headers:{Cookie:'__Host-dvolada-control='+t,Origin:from,'X-Dvolada-Admin':'1'}
+ }),f.env);
+ assert.equal((await invoke(native.t,'https://dvolada.invalid')).status,404);
+ assert.equal((await invoke(native.t,origin,'https://dvolada.invalid')).status,403);
+ assert.equal((await invoke(web.t)).status,403);
+ assert.equal((await invoke(outside.t)).status,401);
+ const enrolled=await invoke(native.t);
+ assert.equal(enrolled.status,200);
+ const {jwt,externalId}=await enrolled.json();
+ assert.equal(externalId,'dvolada-qa:control-session:'+native.id);
+ const [header,payload,sig]=jwt.split('.');
+ assert.ok(verify('sha256',Buffer.from(header+'.'+payload),{key:publicKey,dsaEncoding:'ieee-p1363'},Buffer.from(sig,'base64url')));
+ assert.equal(JSON.parse(Buffer.from(payload,'base64url')).identity.external_id,externalId);
+ const {submitAppFailure}=await import('../src/app-failure-reports.js');
+ const submit=key=>submitAppFailure(new Request(origin+'/api/v1/customer/app-reports',{
+  method:'POST',headers:{Origin:origin,'Content-Type':'application/json','Idempotency-Key':key},
+  body:JSON.stringify({category:'other',detail:'Potentially sensitive synthetic detail',appVersion:'1.0.5'})
+ }),f.env,{userId:f.tokens.customer.id,role:'customer'},'customer');
+ const k=randomUUID();
+ const first=await submit(k);assert.equal(first.status,201);
+ const id=(await first.json()).report.id;
+ assert.equal((await submit(k)).status,200);
+ assert.equal(f.DB.db.prepare('SELECT COUNT(*) AS n FROM control_report_push_outbox').get().n,1);
+ const sent=[];
+ async function provider(url,opt){assert.equal(url,'https://api.onesignal.com/notifications');sent.push(JSON.parse(opt.body));return Response.json({id:'test-accepted'})}
+ await Promise.all([drainQaControlReportPush(f.env,provider),drainQaControlReportPush(f.env,provider)]);
+ assert.equal(sent.length,1);
+ assert.deepEqual(sent[0].include_aliases,{external_id:[externalId]});
+ assert.equal(sent[0].idempotency_key,id);
+ assert.deepEqual(sent[0].data,{type:'control-app-report',report:id});
+ assert.doesNotMatch(JSON.stringify(sent),/Potentially sensitive|@gmail/);
+ assert.equal((await submit(randomUUID())).status,201);
+ f.DB.db.prepare('UPDATE auth_sessions SET revoked_at=unixepoch() WHERE id=?').run(native.id);
+ await drainQaControlReportPush(f.env,provider);
+ assert.equal(sent.length,1);
+ assert.equal(f.DB.db.prepare("SELECT COUNT(*) AS n FROM control_report_push_outbox WHERE outcome='skipped'").get().n,1);
 });

@@ -2192,3 +2192,36 @@ test('courier email onboarding requires a phone, Control approval and a single-u
  assert.equal((await call('courier/profile',{headers:courier})).status,401);
  assert.equal((await f.call('/api/v1/courier/profile',{by:'courier'})).status,200);
 });
+
+test('public customer storefront reads saved profile and both images only for visible restaurants',async()=>{
+ const f=await fixture(),id=f.restaurants[0],other=f.restaurants[1];
+ f.env.QA_RESTAURANT_COMMERCIAL='true';
+ const staff={by:'staffA',restaurantId:id};
+ const profile={address:'Dirección de prueba',description:'Descripción de prueba',latitude:14.51,longitude:-89.02,
+  hours:[['08:00','17:00'],null,null,null,null,null,null],paymentMethods:['cash']};
+ assert.equal((await f.call('/api/v1/restaurant/profile',{...staff,method:'PATCH',body:profile})).status,200);
+ const signature='\x89PNG\r\n\x1a\n';
+ const upload=(kind)=>f.call('/api/v1/restaurant/branding/'+kind,{...staff,method:'POST',body:{base64:Buffer.from(signature,'latin1').toString('base64')}});
+ assert.equal((await upload('logo')).status,200);
+ assert.equal((await upload('cover')).status,200);
+ const get=path=>worker.fetch(new Request('https://api.example.test/api/v1/catalog/'+path),f.env);
+ const menu=async(r=id)=>(await get('restaurants/'+r+'/products')).json();
+ const {restaurant}=await menu();
+ assert.equal(restaurant.address,profile.address);assert.equal(restaurant.description,profile.description);
+ assert.equal(restaurant.latitude,profile.latitude);assert.equal(restaurant.longitude,profile.longitude);
+ assert.deepEqual(JSON.parse(restaurant.hours),profile.hours);
+ assert.equal(restaurant.payment_methods,undefined);
+ assert.equal(restaurant.logoUrl,'/api/v1/catalog/photos/'+id+'?storefront=logo');
+ assert.equal(restaurant.coverUrl,'/api/v1/catalog/photos/'+id+'?storefront=cover');
+ assert.equal((await menu(other)).restaurant.logoUrl,null);
+ for(const kind of ['logo','cover']){
+  const image=await get('photos/'+id+'?storefront='+kind);
+  assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/png');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()),Buffer.from(signature,'latin1'));
+ }
+ assert.equal((await get('photos/'+other+'?storefront=logo')).status,404);
+ assert.equal((await get('photos/'+id+'?storefront=background')).status,404);
+ f.DB.db.prepare("UPDATE restaurants SET online_state='closed' WHERE id=?").run(id);
+ assert.equal((await get('photos/'+id+'?storefront=logo')).status,404);
+ assert.equal((await get('restaurants/'+id+'/products')).status,404);
+});

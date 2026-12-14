@@ -107,6 +107,19 @@ export async function savePhoto(req,env,actor,access,productId){
   .bind(id,mime,base64),audit(env,actor,access,'photo_saved',id)]);
  return {photoUrl:'/api/v1/catalog/photos/'+id};
 }
+export async function publicRestaurantBrandImage(env,id,kind){
+ // This route serves only storefront assets for public businesses, not private uploads.
+ if(!['logo','cover'].includes(kind))throw new ApiError(404,'PHOTO_NOT_FOUND');
+ const image=await env.DB.prepare(`SELECT i.mime,i.image_base64 FROM restaurant_brand_images i
+  JOIN restaurants r ON r.id=i.restaurant_id WHERE i.restaurant_id=? AND i.kind=?
+   AND r.subscription_status='active' AND r.plan IN ('ONLINE','PLUS') AND r.online_state IN ('open','paused')`)
+  .bind(requireUuid(id),kind).first();
+ if(!image||!['image/jpeg','image/png','image/webp'].includes(image.mime))throw new ApiError(404,'PHOTO_NOT_FOUND');
+ return new Response(Uint8Array.from(atob(image.image_base64),c=>c.charCodeAt(0)),{
+  headers:{'content-type':image.mime,'x-content-type-options':'nosniff',
+   'cache-control':'public, max-age=60','content-security-policy':"default-src 'none'"}
+ });
+}
 export async function publicPhoto(env,id){
  const photo=await env.DB.prepare(`SELECT ph.mime,ph.image_base64 FROM restaurant_product_photos ph
   JOIN products p ON p.id=ph.product_id JOIN restaurants r ON r.id=p.restaurant_id

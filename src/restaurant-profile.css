@@ -48,3 +48,12 @@
 .dv-rp-item-main img{width:92px;height:92px;object-fit:cover;border-radius:12px}
 .dv-rp-soldout{display:block;color:#c3541a;font-weight:700}
 .dv-rp-add:disabled{opacity:.55;cursor:not-allowed}
+
+.dv-rp-identity{display:flex;align-items:center;gap:12px;margin-top:8px}
+.dv-rp-identity h2{min-width:0;overflow-wrap:anywhere}
+.dv-rp-merchant-logo{width:52px;height:52px;object-fit:contain;flex:none;border-radius:8px}
+.dv-rp-store-hours summary,.dv-rp-inline-info a{color:var(--ink);font-weight:700;cursor:pointer}
+.dv-rp-store-hours dl{margin:8px 0 0}
+.dv-rp-store-hours dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:3px 0}
+.dv-rp-store-hours dd{margin:0;white-space:nowrap}
+@media(max-width:650px){.dv-rp-inline-info:has(.dv-rp-store-hours){align-items:flex-start!important}}

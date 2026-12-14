@@ -11,7 +11,7 @@ import {commercialControl,publicSpots,rateCourier} from './commercial-control.js
 import {courierCommercial} from './courier-commercial.js';
 import {googleControlAuth,googleControlActor,googleControlRequired,clearControlCookie} from './google-admin-session.js';
 import {courierProfile,courierAvailability,courierApplication,rejectCourierApplication,pendingCouriers,revokeCourierSessions,courierHistory,courierRestaurantChat} from './courier-workspace.js';
-import {restaurantBranding,restaurantProfile,menuOption,savePhoto,publicPhoto,staffRoster,restaurantCash,restaurantReport} from './restaurant-operations.js';
+import {restaurantBranding,restaurantProfile,menuOption,savePhoto,publicPhoto,publicRestaurantBrandImage,staffRoster,restaurantCash,restaurantReport} from './restaurant-operations.js';
 import {
  ApiError,requireUuid,identity,assertConfiguration,assertAllowedOrigin,respond,preflight,
  restaurantAccess,requireStaff,requireRole,mutationRateLimit
@@ -103,18 +103,25 @@ async function route(req,env){
   return respond(req,env,200,{products:results});
  }
  const photo=/^\/api\/v1\/catalog\/photos\/([0-9a-f-]+)$/i.exec(path);
- if(method==='GET'&&photo)return publicPhoto(env,photo[1]);
+ if(method==='GET'&&photo){
+  const kind=url.searchParams.get('storefront');
+  return kind===null?publicPhoto(env,photo[1]):publicRestaurantBrandImage(env,photo[1],kind);
+ }
  const catalog=/^\/api\/v1\/catalog\/restaurants\/([0-9a-f-]+)\/products$/i.exec(path);
  if(method==='GET'&&catalog){
   const id=requireUuid(catalog[1]);
-  const rest=await env.DB.prepare(`SELECT id,name,online_state,delivery_fee_minor,
-    (SELECT address FROM restaurant_profiles WHERE restaurant_id=restaurants.id) AS address,
-    (SELECT description FROM restaurant_profiles WHERE restaurant_id=restaurants.id) AS description,
-    (SELECT hours FROM restaurant_profiles WHERE restaurant_id=restaurants.id) AS hours
-    FROM restaurants WHERE id=?
-    AND plan IN ('ONLINE','PLUS') AND subscription_status='active'
-    AND online_state IN ('open','paused')`).bind(id).first();
-  if(!rest)throw new ApiError(404,'RESTAURANT_NOT_FOUND');
+  const saved=await env.DB.prepare(`SELECT r.id,r.name,r.online_state,r.delivery_fee_minor,
+    p.address,p.description,p.hours,p.latitude,p.longitude,
+    EXISTS(SELECT 1 FROM restaurant_brand_images i WHERE i.restaurant_id=r.id AND i.kind='logo') AS has_logo,
+    EXISTS(SELECT 1 FROM restaurant_brand_images i WHERE i.restaurant_id=r.id AND i.kind='cover') AS has_cover
+    FROM restaurants r LEFT JOIN restaurant_profiles p ON p.restaurant_id=r.id WHERE r.id=?
+    AND r.plan IN ('ONLINE','PLUS') AND r.subscription_status='active'
+    AND r.online_state IN ('open','paused')`).bind(id).first();
+  if(!saved)throw new ApiError(404,'RESTAURANT_NOT_FOUND');
+  const {has_logo,has_cover,...rest}=saved;
+  const media='/api/v1/catalog/photos/'+id+'?storefront=';
+  rest.logoUrl=has_logo?media+'logo':null;
+  rest.coverUrl=has_cover?media+'cover':null;
   const {results=[]}=await env.DB.prepare(`SELECT id,name,price_minor,category,description,
     EXISTS(SELECT 1 FROM restaurant_product_photos photo WHERE photo.product_id=products.id) AS has_photo
     FROM products WHERE restaurant_id=? AND available=1 ORDER BY name,id LIMIT 150`).bind(id).all();

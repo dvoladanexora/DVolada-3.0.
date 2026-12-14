@@ -438,7 +438,7 @@ async function route(req,env){
  if(method==='POST'&&path==='/api/v1/courier/revoke-sessions')
   return changeClientCookie(await revokeCourierSessions(req,env,actor),'');
  if(method==='GET'&&path==='/api/v1/courier/orders')
-  return respond(req,env,200,await conditionalOrderRead(req,env,actor,null,'courier',()=>courierOrders(env,actor)));
+  return respond(req,env,200,await conditionalOrderRead(req,env,actor,null,'courier',profile=>courierOrders(env,actor,profile)));
  const courierLocation=/^\/api\/v1\/courier\/orders\/([0-9a-f-]+)\/location$/i.exec(path);
  if(courierLocation&&['POST','DELETE'].includes(method))
   return respond(req,env,200,await courierOrderLocation(req,env,actor,courierLocation[1]));

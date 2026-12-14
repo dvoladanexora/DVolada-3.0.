@@ -258,8 +258,8 @@ export async function takeCourierOrder(req,env,actor,orderId){
  return {...accepted,replayed:false};
 }
 
-export async function courierOrders(env,actor){
- const profile=await courierProfile(env,actor);
+export async function courierOrders(env,actor,validatedProfile=null){
+ const profile=validatedProfile??await courierProfile(env,actor);
  const {results=[]}=await env.DB.prepare(`SELECT o.*,r.name AS pickup_name,p.address AS pickup_address,p.latitude,p.longitude
   FROM online_orders o JOIN restaurants r ON r.id=o.restaurant_id LEFT JOIN restaurant_profiles p ON p.restaurant_id=r.id
   WHERE o.courier_id=? AND o.status NOT IN ('Entregado','Cancelado','Rechazado')

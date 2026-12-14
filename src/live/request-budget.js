@@ -1,7 +1,11 @@
 const closed=new Set(['Entregado','Cancelado','Rechazado']);
 export const dispatchable=order=>order.deliveryMethod==='delivery'&&!order.courierId&&['Aceptado','Preparando','Listo'].includes(order.status);
 export function orderPollDelay({role,orders=[],profile,tab,staffRole,efficient=false}){
- if(role==='courier')return profile?.available||orders.length||!profile?(efficient?10000:15000):60000;
+ if(role==='courier'){
+  if(!efficient)return profile?.available||orders.length||!profile?15000:60000;
+  if(profile?.available&&orders.length<(profile.capacity??2))return 10000;
+  return orders.length||!profile?15000:60000;
+ }
  if(role==='customer')return orders.some(o=>!closed.has(o.status))?(efficient?20000:15000):(efficient?75000:60000);
  if(role==='admin')return 45000;
  if(role==='restaurant'){

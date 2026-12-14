@@ -573,6 +573,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  await drainQaOrderPush(f.env,fetcher);
  assert.equal(sent.length,0);
  Object.assign(f.env,{
+  DVOLADA_QA_HOST:'dvolada-qa.dvoladanexora.workers.dev', QA_ANDROID_ORDER_PUSH:'true',
   QA_ORDER_PUSH_ENABLED:'true', QA_ONESIGNAL_REST_API_KEY:'mock-only', QA_ONESIGNAL_APP_ID:randomUUID(),
   QA_ONESIGNAL_ORIGIN:'https://dvolada-qa.dvoladanexora.workers.dev', QA_ONESIGNAL_IDENTITY_VERIFIED:'true',
   QA_ONESIGNAL_SIGNING_KEY:privateKey.export({format:'pem',type:'pkcs8'}),
@@ -580,6 +581,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  await Promise.all([drainQaOrderPush(f.env,fetcher),drainQaOrderPush(f.env,fetcher)]);
  await drainQaOrderPush(f.env,fetcher);
  assert.equal(sent.length,3);
+ assert.ok(sent.every(x=>x.isAndroid===true&&x.existing_android_channel_id==='dvolada-orders-v1'&&x.android_visibility===0&&x.headings.en&&x.contents.en));
  assert.equal(new Set(sent.map(x=>x.idempotency_key)).size,3);
  assert.deepEqual(new Set(sent.flatMap(x=>x.include_aliases.external_id)),new Set([
   'dvolada-qa:restaurant:'+f.tokens.staffA.id,'dvolada-qa:customer:'+f.tokens.customer.id,'dvolada-qa:courier:'+f.tokens.courier.id,

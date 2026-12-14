@@ -3,7 +3,7 @@ import { qaPushAppId, qaPushAlias } from './qa-push-identity.js';
 
 const qaUrl = 'https://dvolada-qa.dvoladanexora.workers.dev/';
 export function qaOrderPushConfigured(env) {
- return env.QA_ORDER_PUSH_ENABLED === 'true' && Boolean(env.QA_ONESIGNAL_REST_API_KEY) &&
+ return !env.BETA_DB && !env.DVOLADA_BETA_HOST && env.DVOLADA_QA_HOST === new URL(qaUrl).hostname && env.QA_ORDER_PUSH_ENABLED === 'true' && Boolean(env.QA_ONESIGNAL_REST_API_KEY) &&
   Boolean(qaPushAppId(new Request(qaUrl), env));
 }
 
@@ -48,7 +48,7 @@ export async function drainQaOrderPush(env, fetcher=fetch) {
    try {
     const result = await sendOrderPush({
      PUSH_NOTIFICATIONS_ENABLED:'true', ONESIGNAL_APP_ID:env.QA_ONESIGNAL_APP_ID,
-     ONESIGNAL_REST_API_KEY:env.QA_ONESIGNAL_REST_API_KEY,
+     ONESIGNAL_REST_API_KEY:env.QA_ONESIGNAL_REST_API_KEY, QA_ANDROID_ORDER_PUSH:env.QA_ANDROID_ORDER_PUSH,
     },{...target,eventId:job.event_id,kind:job.kind,fetcher});
     if (result.sent) outcome='sent';
     else if (result.reason==='provider-rejected') outcome='skipped';

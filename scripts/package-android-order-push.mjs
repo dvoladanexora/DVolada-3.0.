@@ -1,0 +1,16 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {build} from 'esbuild';
+import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+const [source,target]=process.argv.slice(2);
+if(!source||!target||source===target)throw Error('Provide distinct source and output');
+const base=await readFile(source,'utf8');
+if([...base.matchAll(/^export default /gm)].length!==1||!base.includes('__dvoladaControlReportPushEntry')||base.includes('__dvAndroidOrdersEntry'))throw Error('Review current QA entry before wrapping');
+const {outputFiles}=await build({stdin:{contents:"export {wrapAndroidOrderPush as wrap} from './staging/qa-android-order-push.mjs';",resolveDir:process.cwd()},bundle:true,minify:true,format:'iife',globalName:'__dvAndroidOrdersEntry',write:false});
+const output=base.replace(/^export default /m,'const __dvAndroidOrdersBase=')+'\n'+outputFiles[0].text+'\nexport default __dvAndroidOrdersEntry.wrap(__dvAndroidOrdersBase);\n';
+const compressedBytes=gzipSync(output).length;
+if(compressedBytes>3*1024*1024)throw Error('Worker size budget exceeded');
+const sha=s=>createHash('sha256').update(s).digest('hex');
+await writeFile(target,output);
+await writeFile(target+'.adapter.mjs',outputFiles[0].text);
+await writeFile(target+'.json',JSON.stringify({baseSha256:sha(base),outputSha256:sha(output),compressedBytes},null,2)+'\n');

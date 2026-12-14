@@ -1,4 +1,5 @@
 import CommunicationHub from './CommunicationHub.jsx';
+import ControlReportBell from './ControlReportBell.jsx';
 import AppFailureQueue from './AppFailureQueue.jsx';
 import CustomerPinDialog from './CustomerPinDialog.jsx';
 import AutoCourierOffer from './AutoCourierOffer.jsx';
@@ -195,6 +196,7 @@ export default function LiveApp({CustomerHome,audience}){
  const [editPrices,setEditPrices]=useState({}),[restaurantCapabilities,setRestaurantCapabilities]=useState(null);
  const [newRestaurantName,setNewRestaurantName]=useState(''),[newRestaurantPlan,setNewRestaurantPlan]=useState('ONLINE');
  const [controlSection,setControlSection]=useState('summary');
+ const [controlReport,setControlReport]=useState(null);
  const [adminBusinessSearch,setAdminBusinessSearch]=useState(''),[adminCreateOpen,setAdminCreateOpen]=useState(false);
  const [adminCreatedBusiness,setAdminCreatedBusiness]=useState(null);
  const [adminSelectedId,setAdminSelectedId]=useState(''),[adminMemberId,setAdminMemberId]=useState(''),[adminStaffRole,setAdminStaffRole]=useState('owner');
@@ -228,7 +230,7 @@ export default function LiveApp({CustomerHome,audience}){
   setSession(null);setScope(audienceShell?null:'customer');setSelectedRestaurantId('');
   setOrders([]);setOrderDetail(null);setPrintReceipt(false);setRestaurantTab('active');setHistoryCursor(null);setNextHistory(null);setManageProducts([]);setRestaurantCapabilities(null);
   setCouriers([]);setCourierChoice({});setAdminStats(null);setAdminRestaurants([]);
-  setControlSection('summary');setAdminBusinessSearch('');setAdminCreateOpen(false);setAdminFee('');setAdminSelectedId('');setAdminCourierId('');setAdminMemberId('');setAudit(null);
+  setControlSection('summary');setControlReport(null);setAdminBusinessSearch('');setAdminCreateOpen(false);setAdminFee('');setAdminSelectedId('');setAdminCourierId('');setAdminMemberId('');setAudit(null);
   setNewRestaurantName('');setNewRestaurantPlan('ONLINE');setAdminStaffRole('owner');
   setEditPrices({});
   setCart([]);setCartRestaurantId('');setShoppingRestaurant('');setProducts([]);setCatalogTerm('');
@@ -634,7 +636,15 @@ export default function LiveApp({CustomerHome,audience}){
  const adminMode=Boolean(session&&scope==='admin');
  const workspace=Boolean(session&&(!audienceShell||scope===audience));
  const applicant=Boolean(session&&audience==='courier'&&scope==='courier-application');
- const selectControlSection=section=>{if(section==='newBusiness'){setAdminCreateOpen(true);setControlSection('business')}else setControlSection(section);window.scrollTo({top:0,behavior:'auto'})};
+ useEffect(()=>{
+  if(!adminMode)return;
+  const link=new URL(location.href);
+  if(link.searchParams.get('notice')!=='app-report')return;
+  const id=link.searchParams.get('report');
+  setControlReport(id&&/^[0-9a-f-]{36}$/i.test(id)?id:null);setControlSection('appReports');
+  link.searchParams.delete('notice');link.searchParams.delete('report');history.replaceState(history.state,'',link);
+ },[adminMode]);
+ const selectControlSection=section=>{setControlReport(null);if(section==='newBusiness'){setAdminCreateOpen(true);setControlSection('business')}else setControlSection(section);window.scrollTo({top:0,behavior:'auto'})};
  const selectedAdminBusiness=adminRestaurants.find(r=>r.id===adminSelectedId)||(adminCreatedBusiness?.id===adminSelectedId?adminCreatedBusiness:null);
  const mayActivateRestaurant=Boolean(adminMode&&(session.user.privilegedPasskey||session.user.googleAdmin));
  const jump=id=>document.getElementById(id)?.scrollIntoView({block:'start'});
@@ -713,6 +723,8 @@ export default function LiveApp({CustomerHome,audience}){
    <div className="dvl-admin-header-actions">
     <label className="dvl-theme"><span className="dvl-admin-visually-hidden">Tema</span><select aria-label="Tema visual" value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Automático</option></select></label>
     <button type="button" className="dvl-admin-icon-button" aria-label="Actualizar Centro de Control" title="Actualizar" disabled={busy||offline} onClick={()=>run(()=>load(scope,selectedRestaurantId),{refresh:false})}><RefreshCw size={18}/></button>
+    {api&&session.user.id&&<ControlReportBell key={session.user.id} api={api} offline={offline} accountId={session.user.id} activeReportId={controlReport}
+     onOpen={id=>{selectControlSection('appReports');setControlReport(id)}}/>}
     <button type="button" className="dvl-admin-icon-button" aria-label="Mi acceso" title="Mi acceso" onClick={()=>selectControlSection('security')}><Users size={19}/></button>
    </div>
   </header>:<header className="dvl-header"><div className="dvl-brand"><img className="dvl-official-logo" src={import.meta.env.BASE_URL+'logo.png'} alt="Dvolada" /><div><strong>Dvolada</strong><small>{audienceShell?.name||'Pedí fácil, que te llega de volada'}</small></div></div>
@@ -985,7 +997,7 @@ export default function LiveApp({CustomerHome,audience}){
     {controlSection==='summary'&&<ControlOverview stats={adminStats} setSection={selectControlSection}/>}
     {['operations','accounts','claims','coupons','rates','reports','audit'].includes(controlSection)&&<ControlWorkspace key={controlSection} section={controlSection}
      api={api} restaurants={adminRestaurants} offline={offline} busy={busy} run={run} money={price} errorLabel={errorLabel} setSection={selectControlSection}/>}
-    {controlSection==='appReports'&&<AppFailureQueue api={api} offline={offline}/>}
+    {controlSection==='appReports'&&<AppFailureQueue api={api} offline={offline} selectedId={controlReport} onClearSelection={()=>setControlReport(null)}/>}
     {controlSection==='security'&&<section className="dvl-panel dvl-stack">
      <h2>Mi acceso</h2><div className="dvl-admin-identity"><span className="dvl-admin-avatar"><ShieldCheck size={23}/></span><div><strong>{session.user.displayName}</strong><small>Administrador global</small></div></div>
      <p className="dvl-muted">Administrá tu sesión y tus preferencias de acceso.</p>

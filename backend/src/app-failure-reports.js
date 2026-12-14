@@ -31,9 +31,22 @@ export async function submitAppFailure(req,env,actor,role){
 
 export async function controlAppFailures(req,env,actor,id){
  requireRole(actor,'platform_admin');
+ if(req.method==='GET'&&id){
+  requireUuid(id);
+  const report=await env.DB.prepare(`SELECT f.id,f.app_role,f.category,f.detail,f.app_version,f.status,f.version,f.opened_at,f.updated_at,f.resolution,
+   u.display_name AS reporter_name,r.name AS restaurant_name FROM app_failure_reports f JOIN users u ON u.id=f.reporter_id
+   LEFT JOIN restaurants r ON r.id=f.restaurant_id WHERE f.id=?`).bind(id).first();
+  if(!report)throw new ApiError(404,'APP_REPORT_NOT_FOUND');
+  return respond(req,env,200,{report});
+ }
  if(req.method==='GET'&&!id){
   const url=new URL(req.url),state=url.searchParams.get('status')||'open',role=url.searchParams.get('app')||'',before=url.searchParams.get('before');
   if(!['open','review','resolved'].includes(state)||role&&!['customer','restaurant','courier'].includes(role))throw new ApiError(400,'INVALID_INPUT');
+  if(url.searchParams.get('summary')==='1'){
+   const {results=[]}=await env.DB.prepare(`SELECT id,app_role,category FROM app_failure_reports
+    WHERE status='open' ORDER BY opened_at DESC,id DESC LIMIT 8`).all();
+   return respond(req,env,200,{reports:results});
+  }
   let cursor=[];
   if(before){const [time,key,...rest]=before.split(':');if(rest.length||!/^\d{1,12}$/.test(time))throw new ApiError(400,'INVALID_CURSOR');requireUuid(key);cursor=[Number(time),key];}
   const {results=[]}=await env.DB.prepare(`SELECT f.id,f.app_role,f.category,f.detail,f.app_version,f.status,f.version,f.opened_at,f.updated_at,f.resolution,

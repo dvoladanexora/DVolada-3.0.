@@ -2038,12 +2038,23 @@ test('application reports from all three roles are private, idempotent, bounded 
  for(const by of ['customer','courier','staffA'])assert.equal((await f.call(route,{by})).status,403);
  const list=await f.call(route,{by:'platformAdmin'});assert.equal(list.status,200);assert.equal(list.body.reports.length,3);assert.deepEqual(new Set(list.body.reports.map(r=>r.app_role)),new Set(['customer','restaurant','courier']));
  assert.equal((await f.call(route+'?app=restaurant',{by:'platformAdmin'})).body.reports[0].restaurant_name,'Restaurante 0');
+ const notices=await f.call(route+'?summary=1',{by:'platformAdmin'});
+ assert.equal(notices.status,200);assert.equal(notices.body.reports.length,3);
+ for(const item of notices.body.reports)assert.deepEqual(Object.keys(item).sort(),['app_role','category','id']);
+ for(const by of ['customer','courier','staffA']){
+  assert.equal((await f.call(route+'?summary=1',{by})).status,403);
+  assert.equal((await f.call(route+'/'+b.body.report.id,{by})).status,403);
+ }
+ assert.equal((await f.call(route+'/'+b.body.report.id,{by:'platformAdmin'})).body.report.id,b.body.report.id);
+ assert.equal((await f.call(route+'/'+randomUUID(),{by:'platformAdmin'})).status,404);
  const row=list.body.reports[0];const update=body=>f.call(route+'/'+row.id,{by:'platformAdmin',method:'PATCH',body});
  assert.equal((await update({version:row.version,status:'resolved',resolution:''})).status,400);
  assert.equal((await update({version:row.version,status:'review',resolution:''})).status,200);
  assert.equal((await update({version:row.version,status:'resolved',resolution:'Se corrigió el problema.'})).status,409);
  assert.equal((await update({version:row.version+1,status:'resolved',resolution:'Se corrigió el problema.'})).status,200);
  assert.equal((await f.call(route+'?status=resolved',{by:'platformAdmin'})).body.reports[0].resolution,'Se corrigió el problema.');
+ assert.equal((await f.call(route+'/'+row.id,{by:'platformAdmin'})).body.report.status,'resolved');
+ assert.equal((await f.call(route+'?summary=1',{by:'platformAdmin'})).body.reports.some(report=>report.id===row.id),false);
  assert.equal((await f.call(route+'?before=invalid',{by:'platformAdmin'})).status,400);
  for(let i=0;i<4;i++)assert.equal((await report('customer','customer')).status,201);
  assert.equal((await report('customer','customer')).status,429);

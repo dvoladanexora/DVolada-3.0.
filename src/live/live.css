@@ -302,3 +302,27 @@
 .dv-welcome-password{margin-top:.9rem;text-align:left}
 .dv-welcome-password .dvl-login{padding:.85rem}
 .dv-welcome-password>.dvl-inline{padding-top:.5rem;justify-content:space-between}
+
+/* The admin bell stays next to the other header actions at phone widths. */
+.dvl-report-bell{position:relative}
+.dvl-report-bell span{position:absolute;top:1px;right:1px;min-width:14px;padding:0 2px;border-radius:10px;background:#f07d36;color:#171100;font-size:10px;font-weight:800;line-height:14px}
+.dvl-report-notices{width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 40px);padding:16px;border-radius:15px;border:1px solid var(--control-line);background:var(--control-surface);color:var(--control-ink);overflow:auto;box-sizing:border-box}
+.dvl-report-notices::backdrop{background:#08111ac4}
+.dvl-report-notices-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dvl-report-notices h2{margin:0;font-size:20px}
+.dvl-report-notices p{margin:10px 0;color:var(--control-muted)}
+.dvl-report-notice{display:grid;gap:5px;width:100%;min-height:50px;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid var(--control-line);border-radius:9px;background:var(--control-bg);color:var(--control-ink);cursor:pointer}
+.dvl-report-notice.unread{border-inline-start:3px solid var(--control-accent)}
+.dvl-report-notice span{color:var(--control-muted)}
+.dvl-report-notice small{margin-inline-start:9px;color:var(--control-accent)}
+.dvl-report-notices .dvl-action{margin-top:8px}
+@media(max-width:550px){
+ .dvl-admin-shell .dvl-admin-header .dvl-admin-brand{flex:1 1 0;overflow:hidden}
+ .dvl-admin-shell .dvl-admin-header .dvl-admin-brand img{max-width:100%;object-fit:contain}
+ .dvl-admin-shell .dvl-admin-header .dvl-admin-brand span{min-width:0}
+ .dvl-admin-shell .dvl-admin-header .dvl-admin-brand small{overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:360px){
+ .dvl-admin-shell .dvl-admin-header .dvl-theme{width:68px}
+ .dvl-admin-shell .dvl-admin-header .dvl-admin-icon-button{width:35px}
+}

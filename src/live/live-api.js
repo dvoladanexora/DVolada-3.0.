@@ -41,6 +41,8 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
    return request('/api/v1/'+role+'/app-reports',{method:'POST',body,key,restaurantId});
   },
   appReports:filters=>request('/api/v1/admin/control/app-reports?'+new URLSearchParams(filters)),
+  appReportNotices:()=>request('/api/v1/admin/control/app-reports?summary=1'),
+  appReport:id=>request('/api/v1/admin/control/app-reports/'+s(id)),
   updateAppReport:(id,body)=>request('/api/v1/admin/control/app-reports/'+s(id),{method:'PATCH',body}),
   submitRestaurantApplication:(body,key)=>request('/api/v1/restaurant-applications',{auth:false,method:'POST',body,key,publicAffiliation:true}),
   applicationCounts:()=>request('/api/v1/admin/application-counts'),

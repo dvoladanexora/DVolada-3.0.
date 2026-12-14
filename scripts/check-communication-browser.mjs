@@ -9,6 +9,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {pathToFileURL} from 'node:url';
 const {default:worker}=await import(process.env.DVOLADA_TEST_WORKER_MODULE?pathToFileURL(process.env.DVOLADA_TEST_WORKER_MODULE).href:new URL('../dist/qa-worker.mjs',import.meta.url).href);
+const nativeUi=process.env.DVOLADA_TEST_NATIVE_PUSH_UI?(await import(pathToFileURL(process.env.DVOLADA_TEST_NATIVE_PUSH_UI).href)).default:null;
 const execFileAsync=promisify(execFile),assetCache=new Map();
 // Read public deployed assets through the host's configured network transport.
 // All API requests below stay mocked; never submit test data to the live server.
@@ -21,7 +22,7 @@ async function publicAsset(route,url){
 }
 const host='dvolada-qa.dvoladanexora.workers.dev';
 const server=createServer(async(req,res)=>{try{
- const response=await worker.fetch(new Request('https://'+host+req.url,{method:req.method,headers:req.headers}),{DVOLADA_QA_HOST:host},{});
+ const response=await worker.fetch(new Request('https://'+host+req.url,{method:req.method,headers:nativeUi?{...req.headers,'user-agent':'DvoladaAndroid/1.0.5 QA browser fixture'}:req.headers}),{DVOLADA_QA_HOST:host,...(nativeUi?{DVOLADA_QA_NATIVE_UI:nativeUi}:{})},{});
  const headers=Object.fromEntries(response.headers);if(headers.location)headers.location=new URL(headers.location).pathname+new URL(headers.location).search;
  res.writeHead(response.status,headers);if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
 }catch{res.writeHead(500).end()}});
@@ -40,10 +41,15 @@ try{
  const order={id:'2754ab81-8654-44fd-802f-77768fd360ce',orderNumber:'DV-CHAT',restaurantName:'Restaurante ficticio',status:'En camino',courierResponse:'accepted',version:3,totalMinor:10000,deliveryMethod:'delivery'};
  const identity=()=>({user:{id:'subject-'+role,displayName:'Cuenta ficticia',role:roleNames[role],...(role==='restaurant'?{sessionAudience:'restaurant'}:{}),...(role==='admin'?{googleAdmin:true}:{})},restaurants:role==='restaurant'?[{restaurant_id:'sample-restaurant',name:'Restaurante ficticio',staff_role:'manager'}]:[]});
  await ctx.addInitScript(()=>{navigator.serviceWorker.register=()=>Promise.reject(Error('Disabled in test'));});
+ if(nativeUi){
+  await ctx.setExtraHTTPHeaders({'User-Agent':'DvoladaAndroid/1.0.5 QA UI test'});
+  await ctx.addInitScript(()=>{window.DvoladaPush={postMessage(raw){const value=JSON.parse(raw);queueMicrotask(()=>this.onmessage({data:JSON.stringify({id:value.id,permission:true,optedIn:value.action!=='disable',registered:true})}));}};});
+ }
  await ctx.route('**/*',async r=>{
   const u=new URL(r.request().url()),p=u.pathname,m=r.request().method();if(u.origin!==base)return r.abort();
   if(!p.startsWith('/api/')&&p!=='/push-config')return process.env.DVOLADA_BROWSER_BASE_URL?publicAsset(r,u):r.continue();const send=(json,status=200)=>r.fulfill({json,status});
   if(p==='/push-config')return send({enabled:false});
+  if(nativeUi&&p==='/api/v1/push/identity'){assert.equal(r.request().postDataJSON().nativeRole,role);return send({externalId:'test:'+role,jwt:'temporary.test.jwt'});}
   if(p.endsWith('/auth/client/config'))return send({enabled:true,commercial:true,publicAuth:false});
   if(p.endsWith('/auth/me'))return process.env.DVOLADA_TEST_CONTROL_NATIVE&&role==='admin'&&!nativeSignedIn?send({error:'SESSION_REQUIRED'},401):send(identity());
   if(p==='/api/v1/auth/control/native-login'){const code=r.request().postDataJSON().code;if(code!==pairingCode)return send({error:'NATIVE_TICKET_INVALID'},401);nativeSignedIn=true;return r.fulfill({status:204});}
@@ -64,7 +70,8 @@ try{
  if(process.env.DVOLADA_TEST_CONTROL_NATIVE)await ctx.addInitScript(()=>{const original=navigator.userAgent;Object.defineProperty(navigator,'userAgent',{get:()=>original+(new URL(location.href).searchParams.has('native')?' DvoladaAndroid/1.0.3 control':'')})});
  const page=app?await app.firstWindow():await ctx.newPage();await page.setViewportSize({width:390,height:844});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
  for(const [current,path] of [['customer','/cliente/cuenta/'],['restaurant','/restaurantes/'],['courier','/repartidores/']]){
-  role=current;console.log('Checking',role);await page.goto(base+path);const fab=page.getByRole('button',{name:'Chat y ayuda; arrastrar para mover'});await fab.waitFor();
+  role=current;console.log('Checking',role);await page.goto(base+path+(nativeUi&&role==='customer'?'#account':''));const fab=page.getByRole('button',{name:'Chat y ayuda; arrastrar para mover'});await fab.waitFor();
+  if(nativeUi){if(role==='customer')await page.getByText('Preferencias de notificaciones',{exact:true}).click();await page.getByRole('button',{name:'Activar notificaciones de Android',exact:true}).click();await page.getByRole('button',{name:'Desactivar notificaciones',exact:true}).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));await page.getByRole('button',{name:'Desactivar notificaciones',exact:true}).click();await page.getByRole('button',{name:'Activar notificaciones de Android',exact:true}).waitFor();console.log('Native consent UI verified:',role);}
   if(process.env.DVOLADA_TEST_BRANDING){await page.waitForFunction(role=>[...document.querySelectorAll('img[data-dvolada-brand]')].some(img=>img.dataset.dvoladaBrand===role&&img.complete&&img.naturalWidth>0&&img.getBoundingClientRect().width>0&&img.getBoundingClientRect().height>0),role);const logo=page.locator('img[data-dvolada-brand="'+role+'"]').first();assert.match(await logo.getAttribute('src'),new RegExp('/branding/v1.0.2/'+role+'-logo\\.webp$'));assert.equal(await logo.evaluate(img=>getComputedStyle(img).objectFit),'contain');}
   if(process.env.DVOLADA_TEST_BRANDING)assert.equal(await page.getByRole('button',{name:'Actualizar más tarde',exact:true}).count(),0,'Branding must not cause a permanent stale-build banner');
   const initial=await fab.boundingBox();await page.mouse.move(initial.x+28,initial.y+28);await page.mouse.down();await page.mouse.move(65,160,{steps:12});await page.mouse.up();

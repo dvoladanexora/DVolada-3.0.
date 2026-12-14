@@ -48,6 +48,8 @@ public abstract class StandaloneActivity extends Activity {
  private ValueCallback<Uri[]> fileCallback;private GeolocationPermissions.Callback locationCallback;private String locationOrigin,lastUrl;
  private byte[] pendingBytes;private String pendingUrl;
  protected abstract String startUrl();protected abstract String appName();protected abstract String role();
+ protected String appVersion(){return "1.0.4";}
+ protected void configureWebView(WebView view){}
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private boolean trusted(String url){if(url==null)return false;Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);}
  private boolean own(WebView v){return trusted(v.getUrl())||(v!=main&&"about:blank".equals(v.getUrl())&&main!=null&&trusted(main.getUrl()));}
@@ -64,9 +66,10 @@ public abstract class StandaloneActivity extends Activity {
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);
   s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setMediaPlaybackRequiresUserGesture(true);
-  s.setUserAgentString(s.getUserAgentString()+" DvoladaAndroid/1.0.4 "+role());if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
+  s.setUserAgentString(s.getUserAgentString()+" DvoladaAndroid/"+appVersion()+" "+role());if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
   CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(v,false);WebView.setWebContentsDebuggingEnabled(false);
   v.addJavascriptInterface(new FileSaver(v),"DvoladaFile");
+  configureWebView(v);
   v.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return r.isForMainFrame()?route(w,r.getUrl().toString(),r.hasGesture()):!trusted(r.getUrl().toString());}
    @Override public boolean shouldOverrideUrlLoading(WebView w,String url){return route(w,url,false);}

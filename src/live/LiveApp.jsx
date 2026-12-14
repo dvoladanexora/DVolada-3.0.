@@ -25,6 +25,7 @@ import {ShoppingBag,Store,Bike,ShieldCheck,ShoppingCart,History,Users,Home,LogOu
 import {createLiveApi,LiveApiError} from './live-api.js';
 import './live.css';
 import { enableQaPush, disableQaPush, hasQaPushPreference, QA_PUSH_PREFERENCE, androidPushShell } from './onesignal-push.js';
+import {nativePushAvailable,hasNativePushPreference,enableNativePush,disableNativePush,refreshNativePush} from './native-push.js';
 import {applyDvoladaTheme} from '../theme-policy.js';
 import ClientAccess,{ClientCodes} from './ClientAccess.jsx';
 import GoogleAdminSignIn from './GoogleAdminSignIn.jsx';
@@ -180,7 +181,7 @@ export default function LiveApp({CustomerHome,audience}){
  const pushOwnerRef=useRef(null);
  pushOwnerRef.current=pushOwner;
  useEffect(()=>{
-  const read=()=>setPushEnabled(Boolean(pushConfig?.enabled&&hasQaPushPreference(pushOwner,pushConfig)));
+  const read=()=>setPushEnabled(nativePushAvailable()?hasNativePushPreference(pushOwner):Boolean(pushConfig?.enabled&&hasQaPushPreference(pushOwner,pushConfig)));
   const changed=event=>{if(event.key===QA_PUSH_PREFERENCE||event.key===null)read()};
   read();window.addEventListener('storage',changed);window.addEventListener('focus',read);
   return()=>{window.removeEventListener('storage',changed);window.removeEventListener('focus',read)};
@@ -286,6 +287,7 @@ export default function LiveApp({CustomerHome,audience}){
   endLocalSession();
   setError('La sesión venció. Iniciá sesión nuevamente.');
   if(pushConfig?.enabled)disableQaPush(pushConfig,owner).catch(()=>{});
+  if(nativePushAvailable())disableNativePush().catch(()=>{});
   return true;
  },[endLocalSession,pushConfig]);
 
@@ -334,7 +336,19 @@ export default function LiveApp({CustomerHome,audience}){
  },[api,scope,selectedRestaurantId,session,restaurantTab,historyCursor]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
  const androidAlerts=androidPushShell();
- const pushActions=!pushOwner?null:androidAlerts==='settings'?<>
+ useEffect(()=>{
+  if(!pushOwner||!nativePushAvailable())return;
+  let active=true;
+  const refresh=()=>refreshNativePush(()=>api.pushIdentity(pushOwner.split(':')[0]),pushOwner,()=>active&&pushOwnerRef.current===pushOwner).catch(error=>{
+   if(error.status===401){disableNativePush().catch(()=>{});setPushEnabled(false);}
+  });
+  refresh();const timer=setInterval(refresh,240000);
+  return()=>{active=false;clearInterval(timer)};
+ },[pushOwner,api]);
+ const pushActions=!pushOwner?null:nativePushAvailable()?<>
+  <Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>{pushEnabled?'Desactivar notificaciones':'Activar notificaciones de Android'}</Action>
+  <small className="dvl-muted">Avisos push de pedidos para esta cuenta. La recepción debe comprobarse en el teléfono.</small>
+ </>:androidAlerts==='settings'?<>
   <a className="dvl-action secondary" href="dvolada-native:notification-settings">Permiso y prueba de Android</a>
   <small className="dvl-muted">Prueba local del teléfono. Los avisos de pedidos aún no están activados en Android.</small>
  </>:androidAlerts==='upgrade'?<small className="dvl-muted">Notificaciones de Android: disponible en una próxima APK.</small>
@@ -466,7 +480,14 @@ export default function LiveApp({CustomerHome,audience}){
   const owner=pushOwner;
   setBusy(true);setError('');
   try{
-   if(!enabled){
+   if(nativePushAvailable()){
+    if(!enabled){await disableNativePush();setPushEnabled(false);setStatus('Notificaciones desactivadas en esta app.');}
+    else{
+     const result=await enableNativePush(()=>api.pushIdentity(owner.split(':')[0]),owner,()=>pushOwnerRef.current===owner);
+     setPushEnabled(['enabled','pending'].includes(result.status));
+     setStatus({enabled:'Avisos activados para tu cuenta. Falta comprobar la recepción en el teléfono.',pending:'Permiso activo; Android está registrando este teléfono.',blocked:'Android no tiene permiso de notificaciones. Revisá los ajustes de la app.','session-changed':'Tu sesión cambió. Volvé a activar los avisos.'}[result.status]);
+    }
+   }else if(!enabled){
     await disableQaPush(pushConfig,owner);
     setPushEnabled(false);setStatus('Notificaciones desactivadas en este navegador.');
    }else{
@@ -489,6 +510,10 @@ export default function LiveApp({CustomerHome,audience}){
   setBusy(true);
   try{
    let pushFailure=false;
+   if(nativePushAvailable()){
+    // Do not end the authenticated session until Android acknowledges opt-out.
+    await disableNativePush();setPushEnabled(false);
+   }
    if(pushConfig?.enabled){
     try{await disableQaPush(pushConfig,owner)}catch{pushFailure=true}
     setPushEnabled(false);

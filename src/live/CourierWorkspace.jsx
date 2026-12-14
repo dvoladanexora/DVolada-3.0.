@@ -169,11 +169,22 @@ function CourierHistory({api,run,busy,offline,money,openChat}){
  const [data,setData]=useState(null);
  async function load(cursor){
   const result=await run(()=>api.courierHistory(cursor),{refresh:false});
-  if(result)setData(prev=>cursor?{...result,orders:[...prev.orders,...result.orders]}:result);
+  if(result)setData(prev=>cursor?{...prev,...result,orders:[...prev.orders,...result.orders]}:result);
  }
  return <section className="dvl-panel dvl-stack" id="historial-entregas">
   <h2>Entregas y liquidaciones</h2>
   <Button secondary disabled={busy||offline} onClick={()=>load()}>Consultar historial y ganancias</Button>
+  {data?.earningsSummary&&<section className="dvl-panel dvl-stack" aria-label="Ganancias de envíos">
+   <h3>Ganancias de envíos</h3>
+   <p>Mes actual en Honduras · {data.earningsSummary.month}</p>
+   <div className="dvl-grid">
+    <p>Entregas completadas: <strong>{data.earningsSummary.deliveries}</strong></p>
+    <p>Generado por envíos: <strong>{money(data.earningsSummary.grossMinor)}</strong></p>
+    <p>Comisión calculada · L 5 por entrega: <strong>{money(data.earningsSummary.commissionMinor)}</strong></p>
+    <p>Ganancia neta estimada: <strong>{money(data.earningsSummary.netMinor)}</strong></p>
+   </div>
+   <small>Este cálculo no registra cobros ni pagos. Consultá el saldo registrado abajo, en Comisiones Dvolada.</small>
+  </section>}
   {data?.commissions&&<div className="dvl-panel dvl-stack"><h3>Comisiones Dvolada</h3><p>L 5 por pedido entregado. Sin cuota mensual ni débito automático.</p><div className="dvl-grid"><p>Entregas con comisión: <strong>{data.commissions.deliveries}</strong></p><p>Total registrado: <strong>{money(data.commissions.chargedMinor)}</strong></p><p>Pagado: <strong>{money(data.commissions.paidMinor)}</strong></p><p>Saldo pendiente: <strong>{money(data.commissions.outstandingMinor)}</strong></p></div><small>La comisión se registra por separado de tus liquidaciones de envíos.</small></div>}
   {data?.orders.length===0&&<p>No hay entregas completadas.</p>}
   {data?.orders.map(order=><article className="dvl-stack" key={order.id}>

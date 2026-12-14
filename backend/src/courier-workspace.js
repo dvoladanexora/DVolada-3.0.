@@ -81,6 +81,17 @@ export async function revokeCourierSessions(req,env,actor){
  return respond(req,env,204);
 }
 
+export async function courierEarningsSummary(env,courierId,nowMs=Date.now()){
+ const offsetSeconds=6*60*60;
+ const local=new Date(nowMs-offsetSeconds*1000);
+ const year=local.getUTCFullYear(),month=local.getUTCMonth();
+ const start=Date.UTC(year,month,1)/1000+offsetSeconds;
+ const end=Date.UTC(year,month+1,1)/1000+offsetSeconds;
+ const {deliveries,grossMinor}=await env.DB.prepare(`SELECT COUNT(*) AS deliveries,COALESCE(SUM(o.delivery_fee_minor),0) AS grossMinor FROM online_orders o WHERE o.courier_id=? AND o.status='Entregado' AND o.courier_response='accepted' AND o.delivery_method='delivery' AND o.updated_at>=? AND o.updated_at<?`).bind(courierId,start,end).first();
+ const commissionMinor=deliveries*500;
+ return {month:`${year}-${String(month+1).padStart(2,'0')}`,deliveries,grossMinor,commissionMinor,netMinor:grossMinor-commissionMinor};
+}
+
 export async function courierHistory(env,actor,url){
  await courierProfile(env,actor);
  const cursor=url.searchParams.get('cursor');
@@ -108,7 +119,8 @@ export async function courierHistory(env,actor,url){
   ) m JOIN restaurant_settlements t ON t.id=m.settlement_id JOIN restaurants r ON r.id=t.restaurant_id
   GROUP BY t.id ORDER BY t.from_at DESC,t.id DESC LIMIT 50`).bind(actor.userId,actor.userId).all();
  const commissions=await env.DB.prepare(`SELECT COUNT(*) AS deliveries,COALESCE(SUM(amount_minor),0) AS chargedMinor,COALESCE(SUM(paid),0) AS paidMinor,COALESCE(SUM(amount_minor-paid),0) AS outstandingMinor FROM (SELECT c.amount_minor,COALESCE((SELECT SUM(r.amount_minor) FROM courier_fee_receipts r WHERE r.charge_id=c.id),0) AS paid FROM courier_fee_charges c WHERE c.courier_id=?)`).bind(actor.userId).first();
- return {orders,periods,commissions,nextCursor:results.length>50?`${last.deliveredAt}:${last.id}`:null};
+ const earningsSummary=cursor?null:await courierEarningsSummary(env,actor.userId);
+ return {orders,periods,commissions,...(earningsSummary?{earningsSummary}:{}),nextCursor:results.length>50?`${last.deliveredAt}:${last.id}`:null};
 }
 
 export async function courierRestaurantChat(req,env,actor,orderId){

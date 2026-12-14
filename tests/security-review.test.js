@@ -74,7 +74,9 @@ test('Fotografías demasiado grandes no bloquean el editor ni se procesan como S
  const source=readFileSync(new URL('../src/restaurant-menu-rules.js',import.meta.url),'utf8');
  assert.ok(source.includes('widthOriginal*heightOriginal>MAX_MENU_IMAGE_PIXELS'));
  assert.ok(source.includes("const timeout=setTimeout(()=>done("));
- assert.ok(source.includes('URL.revokeObjectURL(src)'));
+ assert.ok(source.includes('reader.readAsDataURL(file)'));
+ assert.ok(!source.includes('URL.createObjectURL(file)'));
+ assert.ok(source.includes('reader.abort()'));
  assert.ok(source.includes('if(completed)return'));
 });
 test('La web no entrega la URL del visitante como Referer a imágenes, mapas ni CDN',()=>{

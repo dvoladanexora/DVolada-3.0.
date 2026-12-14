@@ -1,0 +1,1 @@
+QA only. Live Worker 16945fd6-3bae-4f10-9e5d-9cb39692b414, deployment 5b31c87c-dbf3-435e-a00c-c61d4036d572, supersedes f54f0164 with one safe auth-arrival wake in profile view. No Official or signed APK changes. Last verified prerequisite migrations 0056 and 0057 are additive on QA.

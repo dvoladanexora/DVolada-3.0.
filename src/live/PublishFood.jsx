@@ -3,6 +3,7 @@ import {Camera,CheckCircle2,Plus} from 'lucide-react';
 import {MENU_CATEGORIES,readPhotoAsThumbnail} from '../restaurant-menu-rules.js';
 
 export default function PublishFood({api,restaurantId,run,busy,offline}){
+ const [description,setDescription]=useState('');
  const [name,setName]=useState(''),[category,setCategory]=useState('Otros'),[price,setPrice]=useState('');
  const [photo,setPhoto]=useState(''),[processing,setProcessing]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
  const fileRef=useRef(null),generation=useRef(0),sending=useRef(false);
@@ -22,8 +23,8 @@ export default function PublishFood({api,restaurantId,run,busy,offline}){
   if(sending.current||busy||offline||processing||error||!valid)return;
   sending.current=true;setSaved('');
   try{
-   const result=await run(()=>api.createProduct(restaurantId,{name:name.trim(),category,priceMinor:Math.round(Number(price)*100),available:true,...(photo?{photoBase64:photo.split(',')[1]}:{})}));
-   if(result?.product?.id){setSaved(result.product.name+' se publicó en el menú.');setName('');setPrice('');setPhoto('');generation.current++;if(fileRef.current)fileRef.current.value=''}
+   const result=await run(()=>api.createProduct(restaurantId,{name:name.trim(),description:description.trim(),category,priceMinor:Math.round(Number(price)*100),available:true,...(photo?{photoBase64:photo.split(',')[1]}:{})}));
+   if(result?.product?.id){setSaved(result.product.name+' se publicó en el menú.');setName('');setDescription('');setPrice('');setPhoto('');generation.current++;if(fileRef.current)fileRef.current.value=''}
   }finally{sending.current=false}
  }
  const valid=name.trim().length>=2&&/^\d{1,6}(\.\d{1,2})?$/.test(price)&&Number(price)>0&&Number(price)<=10000;
@@ -31,6 +32,7 @@ export default function PublishFood({api,restaurantId,run,busy,offline}){
   <h3><Plus size={20}/> Subir comida</h3>
   <p>Agregá tus platillos al catálogo del restaurante.</p>
   <label>Nombre de la comida<input value={name} onChange={e=>setName(e.target.value)} maxLength={150} required placeholder="Ej. Pollo con tajadas" disabled={busy}/></label>
+  <label>Descripción (opcional)<textarea rows={2} maxLength={220} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Ej. Asado mixto con res, cerdo y pollo" disabled={busy}/></label>
   <div className="dvl-grid"><label>Categoría<select value={category} onChange={e=>setCategory(e.target.value)} disabled={busy}>{MENU_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label>
   <label>Precio (L)<input type="number" min=".01" max="10000" step=".01" value={price} onChange={e=>setPrice(e.target.value)} required placeholder="130.00" disabled={busy}/></label></div>
   <label><Camera size={18}/> Fotografía de la comida<input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={choose} disabled={busy||offline}/></label>

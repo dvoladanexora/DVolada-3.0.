@@ -110,6 +110,7 @@ export function RestaurantStaff({api,id,owner,run,busy,offline}){
 }
 
 export function ProductDetails({api,id,product,run,busy,offline,onSaved}){
+ const [description,setDescription]=useState(product.description||'');
  const [category,setCategory]=useState(product.category||''),[options,setOptions]=useState(null),[option,setOption]=useState(blankOption);
  const [error,setError]=useState('');
  async function load(){const data=await api.menuOptions(id,product.id);setOptions(data.options)}
@@ -130,14 +131,15 @@ export function ProductDetails({api,id,product,run,busy,offline,onSaved}){
    priceMinor:Math.round(Number(option.price)*100),available:option.available}),{refresh:false});
   if(data){setOption(blankOption);await load().catch(()=>setError('No se pudieron actualizar las opciones.'))}
  }
- return <details className="dvl-stack"><summary>Editar categoría, foto y opciones de {product.name}</summary>
+ return <details className="dvl-stack"><summary>Editar descripción, categoría, foto y opciones de {product.name}</summary>
   {error&&<p role="alert">{error}</p>}
   {product.photoUrl&&<img className="dvl-menu-photo" src={product.photoUrl} alt={product.name} loading="lazy"/>}
   <label className="dvl-input-row">Foto (JPG, PNG o WebP)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={picture} disabled={busy||offline}/></label>
   <form className="dvl-grid" onSubmit={async event=>{event.preventDefault();
-   if(await run(()=>api.updateProduct(id,product.id,{category}),{refresh:false}))onSaved()}}>
+   if(await run(()=>api.updateProduct(id,product.id,{category,description:description.trim()}),{refresh:false}))onSaved()}}>
    <label>Categoría<input maxLength={60} value={category} onChange={event=>setCategory(event.target.value)}/></label>
-   <button className="dvl-action secondary" disabled={busy||offline}>Guardar categoría</button>
+   <label>Descripción (opcional)<textarea rows={2} maxLength={220} value={description} onChange={event=>setDescription(event.target.value)} disabled={busy||offline}/></label>
+   <button className="dvl-action secondary" disabled={busy||offline}>Guardar detalles</button>
   </form>
   <button type="button" className="dvl-action secondary" disabled={busy||offline}
    onClick={()=>load().catch(()=>setError('No se pudieron cargar las opciones.'))}>Ver variantes y extras</button>

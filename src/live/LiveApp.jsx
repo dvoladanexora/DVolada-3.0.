@@ -790,7 +790,7 @@ export default function LiveApp({CustomerHome,audience}){
       {!restaurants.length&&<p>Próximamente encontrarás los restaurantes afiliados aquí.</p>}</>}</div>:
       <><Action kind="text" onClick={()=>{menuRequest.current++;setShoppingRestaurant('');setProducts([])}}>Volver al catálogo</Action>
        {cart.length>0&&<a className="dvl-cart-link" href="#carrito">Volver al carrito</a>}
-       <div className="dvl-stack">{products.map(p=><div className="dvl-row" key={p.id}><div>{p.photoUrl&&<img className="dvl-menu-photo" src={p.photoUrl} alt={p.name} loading="lazy"/>}<strong>{p.name}</strong><small>{p.category&&p.category+' · '}{price(p.price_minor)}</small>
+       <div className="dvl-stack">{products.map(p=><div className="dvl-row" key={p.id}><div>{p.photoUrl&&<img className="dvl-menu-photo" src={p.photoUrl} alt={p.name} loading="lazy"/>}<strong>{p.name}</strong>{p.description&&<small className="dv-dish-description">{p.description}</small>}<small>{p.category&&p.category+' · '}{price(p.price_minor)}</small>
         {p.options?.length>0&&!(cartRestaurantId===shoppingRestaurant&&cart.some(item=>item.productId===p.id))&&
          <fieldset className="dvl-options" disabled={offline||busy||Boolean(pendingKey)}><legend>Personalizá {p.name}</legend>
           {p.options.some(option=>option.kind==='variant')&&<label>Variante<select

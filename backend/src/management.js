@@ -99,24 +99,25 @@ export async function restoreCourierProfile(env,actor,userId){
 }
 export async function createProduct(req,env,actor,access){
  requireStaff(access.staff_role,['owner','manager']);
- const body=await readJson(req,165000);requireKeys(body,['name','priceMinor','available','category','photoBase64']);
+ const body=await readJson(req,167000);requireKeys(body,['name','priceMinor','available','category','photoBase64','description']);
  const name=requireText(body.name,2,150,'name'),price=countMinor(body.priceMinor);
  if(body.available!==undefined&&typeof body.available!=='boolean')throw new ApiError(400,'INVALID_INPUT');
  const available=body.available===false?0:1;
  const id=crypto.randomUUID(),category=body.category===undefined?'':requireText(body.category,0,60,'category');
+ const description=requireText(body.description??'',0,220,'description');
  let mime=null;
  if(body.photoBase64!==undefined){
   if(typeof body.photoBase64==='string'&&body.photoBase64.length<=163840){try{mime=photoType(atob(body.photoBase64))}catch{}}
   if(!mime)throw new ApiError(400,'INVALID_PHOTO');
  }
  await env.DB.batch([
-  env.DB.prepare('INSERT INTO products(id,restaurant_id,name,price_minor,available,category) VALUES(?,?,?,?,?,?)')
-   .bind(id,access.restaurantId,name,price,available,category),
+  env.DB.prepare('INSERT INTO products(id,restaurant_id,name,price_minor,available,category,description) VALUES(?,?,?,?,?,?,?)')
+   .bind(id,access.restaurantId,name,price,available,category,description),
   env.DB.prepare(`INSERT INTO restaurant_audit(restaurant_id,actor_id,product_id,action)
    VALUES(?,?,?,'product_created')`).bind(access.restaurantId,actor.userId,id),
   ...(mime?[env.DB.prepare('INSERT INTO restaurant_product_photos(product_id,mime,image_base64) VALUES(?,?,?)').bind(id,mime,body.photoBase64),env.DB.prepare("INSERT INTO restaurant_operation_log(restaurant_id,actor_id,action,subject_id) VALUES(?,?,'photo_saved',?)").bind(access.restaurantId,actor.userId,id)]:[])
  ]);
- return {product:{id,restaurantId:access.restaurantId,name,priceMinor:price,available:Boolean(available),category,...(mime?{photoUrl:'/api/v1/catalog/photos/'+id}:{})}};
+ return {product:{id,restaurantId:access.restaurantId,name,priceMinor:price,available:Boolean(available),category,description,...(mime?{photoUrl:'/api/v1/catalog/photos/'+id}:{})}};
 }
 export async function updateProduct(req,env,actor,access,productId){
  requireStaff(access.staff_role,['owner','manager']);
@@ -124,23 +125,24 @@ export async function updateProduct(req,env,actor,access,productId){
  const current=await env.DB.prepare('SELECT id,name,price_minor,available FROM products WHERE id=? AND restaurant_id=?')
   .bind(id,access.restaurantId).first();
  if(!current)throw new ApiError(404,'PRODUCT_NOT_FOUND');
- const body=await readJson(req);requireKeys(body,['name','priceMinor','available','category']);
+ const body=await readJson(req);requireKeys(body,['name','priceMinor','available','category','description']);
  if(!Object.keys(body).length)throw new ApiError(400,'INVALID_BODY');
  const name=body.name===undefined?null:requireText(body.name,2,150,'name');
  const price=body.priceMinor===undefined?null:countMinor(body.priceMinor);
  if(body.available!==undefined&&typeof body.available!=='boolean')throw new ApiError(400,'INVALID_INPUT');
  const available=body.available===undefined?null:body.available?1:0;
  const category=body.category===undefined?null:requireText(body.category,0,60,'category');
+ const description=body.description===undefined?null:requireText(body.description,0,220,'description');
  await env.DB.batch([
   env.DB.prepare(`UPDATE products SET name=COALESCE(?,name),price_minor=COALESCE(?,price_minor),
-   available=COALESCE(?,available),category=COALESCE(?,category) WHERE id=? AND restaurant_id=?`)
-   .bind(name,price,available,category,id,access.restaurantId),
+   available=COALESCE(?,available),category=COALESCE(?,category),description=COALESCE(?,description) WHERE id=? AND restaurant_id=?`)
+   .bind(name,price,available,category,description,id,access.restaurantId),
   env.DB.prepare(`INSERT INTO restaurant_audit(restaurant_id,actor_id,product_id,action)
    VALUES(?,?,?,'product_updated')`).bind(access.restaurantId,actor.userId,id)
  ]);
- const product=await env.DB.prepare('SELECT name,price_minor,available FROM products WHERE id=? AND restaurant_id=?')
+ const product=await env.DB.prepare('SELECT name,price_minor,available,description FROM products WHERE id=? AND restaurant_id=?')
   .bind(id,access.restaurantId).first();
- return {product:{id,name:product.name,priceMinor:product.price_minor,available:Boolean(product.available)}};
+ return {product:{id,name:product.name,priceMinor:product.price_minor,available:Boolean(product.available),description:product.description}};
 }
 export async function updateAvailability(req,env,actor,access){
  requireStaff(access.staff_role,['owner','manager']);

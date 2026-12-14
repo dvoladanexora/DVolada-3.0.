@@ -110,7 +110,7 @@ async function route(req,env){
     AND plan IN ('ONLINE','PLUS') AND subscription_status='active'
     AND online_state IN ('open','paused')`).bind(id).first();
   if(!rest)throw new ApiError(404,'RESTAURANT_NOT_FOUND');
-  const {results=[]}=await env.DB.prepare(`SELECT id,name,price_minor,category,
+  const {results=[]}=await env.DB.prepare(`SELECT id,name,price_minor,category,description,
     EXISTS(SELECT 1 FROM restaurant_product_photos photo WHERE photo.product_id=products.id) AS has_photo
     FROM products WHERE restaurant_id=? AND available=1 ORDER BY name,id LIMIT 150`).bind(id).all();
   const {results:options=[]}=await env.DB.prepare(`SELECT o.id,o.product_id,o.name,o.kind,o.price_minor
@@ -395,7 +395,7 @@ async function route(req,env){
    return respond(req,env,200,await updateAvailability(req,env,actor,access));
   if(method==='GET'&&path==='/api/v1/restaurant/products'){
    requireStaff(access.staff_role,['owner','manager']);
-   const {results=[]}=await env.DB.prepare(`SELECT id,name,price_minor,available,category,
+   const {results=[]}=await env.DB.prepare(`SELECT id,name,price_minor,available,category,description,
     CASE WHEN EXISTS(SELECT 1 FROM restaurant_product_photos WHERE product_id=products.id) THEN '/api/v1/catalog/photos/'||products.id END AS photoUrl
      FROM products WHERE restaurant_id=? ORDER BY name,id LIMIT 150`).bind(access.restaurantId).all();
    return respond(req,env,200,{products:results});

@@ -139,7 +139,7 @@ export default function OpenAccessApp(){
       </article>)}
       {!visible.length&&<p>No hay negocios disponibles todavía.</p>}</div></>}</>}
      {selected&&<div className="dvl-stack" style={{marginTop:18}}>{products.map(p=><div key={p.id} className="dvl-row"><div>
-       <> {p.photoUrl&&<img className="dvl-menu-photo" src={p.photoUrl} alt={p.name} loading="lazy"/>}<strong>{p.name}</strong><small>{p.category&&p.category+' · '}{money(p.price_minor)}</small></></div>
+       <> {p.photoUrl&&<img className="dvl-menu-photo" src={p.photoUrl} alt={p.name} loading="lazy"/>}<strong>{p.name}</strong>{p.description&&<small className="dv-dish-description">{p.description}</small>}<small>{p.category&&p.category+' · '}{money(p.price_minor)}</small></></div>
        <button className="dvl-action secondary" disabled={offline||selected.online_state!=='open'} onClick={()=>add(p)}>Agregar</button>
       </div>)}{!products.length&&<p>Este negocio todavía no tiene productos.</p>}</div>}
     </section>

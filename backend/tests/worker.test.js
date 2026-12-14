@@ -9,7 +9,7 @@ import {drainQaOrderPush,qaPushAudience} from '../src/qa-order-push.js';
 import {hmacHex} from '../src/security.js';
 import {exchangeFirebase,verifyFirebaseIdToken} from '../src/firebase-identity.js';
 
-const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql'].map(file=>
+const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql','0042_product_description.sql'].map(file=>
  readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 const PEPPER='test-session-pepper-only-not-production-123456789012345';
 const PIN_SECRET='test-pin-secret-only-not-production-987654321098765';
@@ -2101,4 +2101,26 @@ test('GPS checkout snapshots destination and only owner and accepted assigned co
  assert.equal((await cards()).body.orders[0].deliveryDestination,undefined);
  assert.equal((await f.call('/api/v1/courier/orders/'+id+'/offer',{method:'POST',by:'courier',key:randomUUID(),body:{action:'accept',expectedVersion:5}})).status,200);
  assert.deepEqual((await cards()).body.orders[0].deliveryDestination,point);
+});
+
+test('dish description is optional, editable, length-limited and returned in the public menu',async()=>{
+ const f=await fixture(),restaurantId=f.restaurants[0];
+ const uri='/api/v1/restaurant/products';
+ const put=(method,body,path=uri)=>f.call(path,{method,by:'staffA',restaurantId,body});
+ const old=(await f.call('/api/v1/catalog/restaurants/'+restaurantId+'/products')).body.products;
+ assert.equal(old[0].description,'');
+ const description='Incluye res, cerdo y pollo.';
+ const result=await put('POST',{name:'Asado mixto ficticio',priceMinor:25000,description:' '+description+' '});
+ assert.equal(result.status,201);
+ const id=result.body.product.id;
+ assert.equal(result.body.product.description,description);
+ const show=async()=> (await f.call('/api/v1/catalog/restaurants/'+restaurantId+'/products')).body.products.find(p=>p.id===id);
+ assert.equal((await show()).description,description);
+ const manage=await f.call(uri,{by:'staffA',restaurantId});
+ assert.equal(manage.body.products.find(p=>p.id===id).description,description);
+ assert.equal((await put('PATCH',{priceMinor:26000},uri+'/'+id)).status,200);
+ assert.equal((await show()).description,description);
+ assert.equal((await put('PATCH',{description:'x'.repeat(221)},uri+'/'+id)).status,400);
+ assert.equal((await put('PATCH',{description:''},uri+'/'+id)).status,200);
+ assert.equal((await show()).description,'');
 });

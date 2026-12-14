@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import RestaurantLocationPicker from './RestaurantLocationPicker.jsx';
 import {readPhotoAsThumbnail} from '../restaurant-menu-rules.js';
 
 const weekdays=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
@@ -62,8 +63,8 @@ export function RestaurantProfile({api,id,run,busy,offline}){
   {profile&&<form className="dvl-stack" onSubmit={save}>
    <label>Descripción<textarea rows={3} maxLength={500} {...field('description')}/></label>
    <label>Dirección<input maxLength={250} {...field('address')}/></label>
-   <div className="dvl-grid"><label>Latitud<input type="number" step="any" min="-90" max="90" {...field('latitude')}/></label>
-    <label>Longitud<input type="number" step="any" min="-180" max="180" {...field('longitude')}/></label></div>
+   <RestaurantLocationPicker key={id} point={{latitude:profile.latitude,longitude:profile.longitude}}
+    disabled={busy||offline} onChange={point=>setProfile(current=>({...current,latitude:point?.latitude??null,longitude:point?.longitude??null}))}/>
    <fieldset className="dvl-options"><legend>Horarios publicados · hora de Honduras</legend>
     {weekdays.map((day,index)=><div className="dvl-row dvl-hours" key={day}>
      <label className="dvl-favorite-filter"><input type="checkbox" checked={Boolean(profile.hours[index])}

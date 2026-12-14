@@ -79,9 +79,10 @@ export default {
     const body = request.method === 'HEAD' ? null
       : new Blob([gzip]).stream().pipeThrough(new DecompressionStream('gzip'));
     const trackMap = qa && env.DVOLADA_ORDER_TRACKING==='true' && (pathname==='/cliente/' || pathname===CUSTOMER_ACCOUNT);
+    const restaurantMap = (qa||production) && pathname==='/restaurantes/';
     return new Response(body, {
       headers: { ...headers, 'Content-Type': type,
-        ...(trackMap?{'Content-Security-Policy':headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://tile.openstreetmap.org")}:{}),
+        ...((trackMap||restaurantMap)?{'Content-Security-Policy':headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://tile.openstreetmap.org")}:{}),
         ...(qa&&route==='/index.html'&&['/cuenta','/cuenta/'].includes(pathname)&&(searchParams.get('panel')==='control'||env.QA_PUBLIC_AUTH==='true')?{
           'Cross-Origin-Opener-Policy':'same-origin-allow-popups',
           'Content-Security-Policy': headers['Content-Security-Policy'].replace("script-src 'self'","script-src 'self' https://accounts.google.com/gsi/client").replace("style-src 'self'","style-src 'self' https://accounts.google.com/gsi/style").replace("connect-src 'self'","connect-src 'self' https://accounts.google.com/gsi/").replace("frame-ancestors 'none'","frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'")

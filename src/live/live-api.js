@@ -40,6 +40,10 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
    if(!['customer','restaurant','courier'].includes(role))throw Error('Aplicación inválida');
    return request('/api/v1/'+role+'/app-reports',{method:'POST',body,key,restaurantId});
   },
+  submitCourierEmailApplication:body=>request('/api/v1/courier-email-applications',{method:'POST',body,auth:false}),
+  courierEmailPassword:(mode,body)=>request('/api/v1/auth/courier/password/'+s(mode),{method:'POST',body,auth:false}),
+  courierEmailApplications:filters=>request('/api/v1/admin/courier-email-applications?'+new URLSearchParams(filters)),
+  updateCourierEmailApplication:(id,body)=>request('/api/v1/admin/courier-email-applications/'+s(id),{method:'PATCH',body}),
   appReports:filters=>request('/api/v1/admin/control/app-reports?'+new URLSearchParams(filters)),
   appReportNotices:()=>request('/api/v1/admin/control/app-reports?summary=1'),
   appReport:id=>request('/api/v1/admin/control/app-reports/'+s(id)),

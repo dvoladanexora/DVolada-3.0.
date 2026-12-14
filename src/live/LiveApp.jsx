@@ -4,6 +4,7 @@ import AppFailureQueue from './AppFailureQueue.jsx';
 import CustomerPinDialog from './CustomerPinDialog.jsx';
 import AutoCourierOffer from './AutoCourierOffer.jsx';
 import {dispatchable,orderPollDelay,visiblePoll} from './request-budget.js';
+import {CourierEmailApplicationQueue} from './CourierEmailOnboarding.jsx';
 import CourierWelcome from './CourierWelcome.jsx';
 import RestaurantWelcome from './RestaurantWelcome.jsx';
 import InstallWorkspace from './InstallWorkspace.jsx';
@@ -197,6 +198,7 @@ export default function LiveApp({CustomerHome,audience}){
  const [newRestaurantName,setNewRestaurantName]=useState(''),[newRestaurantPlan,setNewRestaurantPlan]=useState('ONLINE');
  const [controlSection,setControlSection]=useState('summary');
  const [controlReport,setControlReport]=useState(null);
+ const [courierEmailOnboarding,setCourierEmailOnboarding]=useState(false);
  const [adminBusinessSearch,setAdminBusinessSearch]=useState(''),[adminCreateOpen,setAdminCreateOpen]=useState(false);
  const [adminCreatedBusiness,setAdminCreatedBusiness]=useState(null);
  const [adminSelectedId,setAdminSelectedId]=useState(''),[adminMemberId,setAdminMemberId]=useState(''),[adminStaffRole,setAdminStaffRole]=useState('owner');
@@ -260,7 +262,7 @@ export default function LiveApp({CustomerHome,audience}){
    try{
     const config=await api.clientAccess();
     if(!active)return;
-    setAccountEnabled(config.enabled);setCommercial(Boolean(config.commercial));setPublicAuth(Boolean(config.publicAuth));setGoogleCustomer(Boolean(config.googleCustomer));setTracking(config.orderTracking===true);
+    setCourierEmailOnboarding(config.courierEmailOnboarding===true);setAccountEnabled(config.enabled);setCommercial(Boolean(config.commercial));setPublicAuth(Boolean(config.publicAuth));setGoogleCustomer(Boolean(config.googleCustomer));setTracking(config.orderTracking===true);
     if(config.enabled||controlView||audience==='restaurant'){
      const me=await api.me(true);
      if(controlView&&!me.user.googleAdmin)return;
@@ -668,6 +670,7 @@ export default function LiveApp({CustomerHome,audience}){
   authenticate={authenticateRestaurant} notice={error}/>;
  if(audience==='courier'&&!session)return <CourierWelcome api={api} offline={offline} busy={busy} error={error}
   accountEnabled={accountEnabled} accessReady={accessReady} publicAuth={publicAuth} googleCustomer={googleCustomer}
+  courierEmailOnboarding={courierEmailOnboarding} onCourierEmailLogin={async()=>{const me=await api.me(true);if(me.user.role!=='courier')throw new LiveApiError('ROLE_FORBIDDEN',403);openSession(me,true)}}
   authenticatePassword={authenticatePassword} authenticateClient={authenticateClient}
   onGoogle={(me,codes)=>{if(codes.recovery)setNewCodes(codes);openSession(me,true)}}/>;
  if(controlView&&!session)return <div className="dvl-app dvl-account-shell"><main className="dvl-main">{!accessReady&&!offline?<p role="status">Verificando acceso…</p>:<GoogleAdminSignIn api={api} offline={offline} onSuccess={me=>openSession(me,true)}/>}</main></div>;
@@ -1018,6 +1021,7 @@ export default function LiveApp({CustomerHome,audience}){
     {controlSection==='courierDirectory'&&<CourierDirectory api={api} money={price} run={run} busy={busy} offline={offline} errorLabel={errorLabel} setSection={selectControlSection}/>}
     {controlSection==='advertising'&&<SpotManager api={api} run={run} busy={busy} offline={offline} money={price} errorLabel={errorLabel}/>}
     {controlSection==='couriers'&&<>
+     {courierEmailOnboarding&&mayActivateRestaurant&&<CourierEmailApplicationQueue api={api} offline={offline}/>}
      <ManualCourier api={api} run={run} busy={busy} offline={offline}/>
      <CourierApplications api={api} run={run} busy={busy} offline={offline} errorLabel={errorLabel}/>
      <details className="dvl-panel dvl-admin-details"><summary>Vincular repartidor registrado</summary>

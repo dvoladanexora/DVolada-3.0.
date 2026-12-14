@@ -39,7 +39,7 @@ export async function passwordHash(env,password,salt=randomSecret()){
  return 'p2$100000$'+salt+'$'+hex(derived);
 }
 function same(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0}
-async function verifyPassword(env,password,stored){
+export async function verifyPassword(env,password,stored){
  const format=/^p2\$100000\$([A-Za-z0-9_-]{43})\$[a-f0-9]{64}$/;
  const match=typeof stored==='string'&&format.exec(stored);
  const derived=await passwordHash(env,password,match?match[1]:'A'.repeat(43));

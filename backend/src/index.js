@@ -1,3 +1,4 @@
+import {courierEmailEnabled,submitCourierEmailApplication,controlCourierEmailApplication,courierEmailAccess} from './courier-email-onboarding.js';
 import {submitAppFailure,controlAppFailures} from './app-failure-reports.js';
 import {offerToAvailableCourier} from './restaurant-auto-offer.js';
 import {courierOrderLocation,customerOrderLocation} from './order-live-location.js';
@@ -43,6 +44,10 @@ async function route(req,env){
  const path=url.pathname;
  const method=req.method;
  const restaurantMode=req.headers.get('x-dvolada-restaurant')==='1';
+ const courierEmailRoute=/^\/api\/v1\/auth\/courier\/password\/(login|activate)$/.exec(path);
+ if(!restaurantMode&&method==='POST'&&courierEmailRoute)return courierEmailAccess(req,env,courierEmailRoute[1]);
+ if(!restaurantMode&&method==='POST'&&path==='/api/v1/courier-email-applications')return submitCourierEmailApplication(req,env);
+
  const restaurantPass=/^\/api\/v1\/auth\/restaurant\/password\/(login|activate)$/.exec(path);
  if(method==='POST'&&restaurantPass)return restaurantEmailAuthenticate(req,env,restaurantPass[1]);
  if(restaurantMode&&(!/^\/api\/v1\/(restaurant\/|orders\/[0-9a-f-]+\/chat\/(restaurant|dispatch)$|auth\/(me|logout)$|auth\/client\/config$)/i.test(path)||
@@ -134,7 +139,7 @@ async function route(req,env){
  if(method==='GET'&&path==='/api/v1/catalog/flash')
   return respond(req,env,200,{...(env.QA_FLASH==='true'?await flashCatalogue(env):{campaigns:[]}),enabled:env.QA_FLASH==='true'});
  if(method==='GET'&&path==='/api/v1/auth/client/config')
-  return respond(req,env,200,{enabled:clientAccessEnabled(req,env),...(publicAuthEnabled(req,env)?{publicAuth:true,googleCustomer:googleCustomerEnabled(req,env)}:{}),...(env.QA_RESTAURANT_COMMERCIAL==='true'?{commercial:true}:{}),...(env.DVOLADA_ORDER_TRACKING==='true'?{orderTracking:true}:{})});
+  return respond(req,env,200,{enabled:clientAccessEnabled(req,env),...(courierEmailEnabled(req,env)?{courierEmailOnboarding:true}:{}),...(publicAuthEnabled(req,env)?{publicAuth:true,googleCustomer:googleCustomerEnabled(req,env)}:{}),...(env.QA_RESTAURANT_COMMERCIAL==='true'?{commercial:true}:{}),...(env.DVOLADA_ORDER_TRACKING==='true'?{orderTracking:true}:{})});
  const commercial=env.QA_RESTAURANT_COMMERCIAL==='true';
  const staffLogin=/^\/api\/v1\/auth\/staff\/(claim|login)$/.exec(path);
  if(commercial&&method==='POST'&&staffLogin)return staffAuthenticate(req,env,staffLogin[1]);
@@ -176,6 +181,8 @@ async function route(req,env){
  if(controlFailure)return controlAppFailures(req,env,actor,controlFailure[1]);
  const biometricRoute=/^\/api\/v1\/auth\/biometric\/(status|begin|finish)$/.exec(path);
  if(biometricRoute&&(biometricRoute[1]==='status'?method==='GET':method==='POST'))return biometric(req,env,actor,biometricRoute[1]);
+ const courierEmailReview=/^\/api\/v1\/admin\/courier-email-applications(?:\/([0-9a-f-]{36}))?$/.exec(path);
+ if(courierEmailReview)return controlCourierEmailApplication(req,env,actor,courierEmailReview[1]);
  const application=/^\/api\/v1\/admin\/restaurant-applications(?:\/([0-9a-f-]{36}))?$/.exec(path);
  if(application)return manageRestaurantApplications(req,env,actor,application[1]);
  if(method==='POST'&&path==='/api/v1/admin/restaurant-activation')return issueRestaurantActivation(req,env,actor);
@@ -237,6 +244,7 @@ async function route(req,env){
   if(actor.role!=='platform_admin')throw new ApiError(403,'ROLE_FORBIDDEN');
   // Honduras is UTC-06 throughout the year. Count activity by local day.
   const now=Math.floor(Date.now()/1000),start=Math.floor((now-21600)/86400)*86400+21600,end=start+86400;
+  const emailOnboarding=courierEmailEnabled(req,env);
   const [restaurants,orders,couriers,today,accounts,alerts]=await Promise.all([
    env.DB.prepare(`SELECT COUNT(*) AS total,SUM(CASE WHEN online_state='open' AND subscription_status='active' THEN 1 ELSE 0 END) AS open,
       SUM(CASE WHEN subscription_status='active' THEN 1 ELSE 0 END) AS affiliated FROM restaurants WHERE plan IN ('ONLINE','PLUS')`).first(),
@@ -249,12 +257,12 @@ async function route(req,env){
      COALESCE(SUM(CASE WHEN status IN ('Cancelado','Rechazado') THEN 1 ELSE 0 END),0) AS cancelled
      FROM online_orders WHERE created_at>=? AND created_at<?`).bind(start,end).first(),
    env.DB.prepare(`SELECT
-    (SELECT COUNT(*) FROM users u JOIN client_credentials c ON c.user_id=u.id WHERE u.account_role IN ('customer','courier') AND c.login_name IS NOT NULL) AS registered,
+    (SELECT COUNT(*) FROM users u JOIN client_credentials c ON c.user_id=u.id WHERE u.account_role IN ('customer','courier') AND c.login_name IS NOT NULL)${emailOnboarding?"+(SELECT COUNT(*) FROM courier_email_applications WHERE status='active')":''} AS registered,
     (SELECT COUNT(DISTINCT s.user_id) FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.created_at>=? AND s.created_at<? AND u.account_role IN ('customer','courier')) AS signedInToday,
     (SELECT COUNT(DISTINCT s.user_id) FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.expires_at>? AND s.revoked_at IS NULL AND u.status='active' AND u.account_role IN ('customer','courier')) AS activeSessions`).bind(start,end,now).first(),
    env.DB.prepare(`SELECT
     (SELECT COUNT(*) FROM order_claims WHERE status!='resolved') AS claims,
-    (SELECT COUNT(*) FROM courier_applications a JOIN users u ON u.id=a.user_id WHERE u.account_role='customer' AND u.status='active') AS courierRequests,
+    (SELECT COUNT(*) FROM courier_applications a JOIN users u ON u.id=a.user_id WHERE u.account_role='customer' AND u.status='active')${emailOnboarding?"+(SELECT COUNT(*) FROM courier_email_applications WHERE status='pending')":''} AS courierRequests,
     (SELECT COUNT(*) FROM online_orders WHERE courier_response='offered' AND courier_offer_expires_at<=? AND status NOT IN ('Entregado','Cancelado','Rechazado')) AS expiredOffers,
     (SELECT COUNT(*) FROM online_orders WHERE pin_attempts>=5 AND status='En ubicación') AS lockedPins`).bind(now).first()
   ]);
@@ -310,7 +318,7 @@ async function route(req,env){
  if(method==='GET'&&path==='/api/v1/admin/application-counts'){
   requireRole(actor,'platform_admin');
   const counts=await env.DB.prepare(`SELECT
-   (SELECT count(*) FROM courier_applications a JOIN users u ON u.id=a.user_id WHERE u.account_role='customer' AND u.status='active') AS couriers,
+   (SELECT count(*) FROM courier_applications a JOIN users u ON u.id=a.user_id WHERE u.account_role='customer' AND u.status='active')${courierEmailEnabled(req,env)?"+(SELECT COUNT(*) FROM courier_email_applications WHERE status='pending')":''} AS couriers,
    (SELECT count(*) FROM restaurant_applications a JOIN restaurant_application_email_claims c ON c.application_id=a.id WHERE a.status='pending') AS business`).first();
   return respond(req,env,200,counts);
  }

@@ -9,7 +9,7 @@ import {drainQaOrderPush,qaPushAudience} from '../src/qa-order-push.js';
 import {hmacHex} from '../src/security.js';
 import {exchangeFirebase,verifyFirebaseIdToken} from '../src/firebase-identity.js';
 
-const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql','0042_product_description.sql'].map(file=>
+const migrations=['0001_core.sql','0002_checkout_guards.sql','0003_firebase_identity.sql','0004_pickup_delivery_guards.sql','0005_courier_offers.sql','0006_management_audit.sql','0007_customer_phones.sql','0008_phone_required_without_otp.sql','0009_qa_order_push_outbox.sql','0010_checkout_fee_guard.sql','0011_client_workspace.sql','0012_client_checkout_options.sql','0013_client_passwords.sql','0014_flash_campaigns.sql','0015_restaurant_operations.sql','0016_restaurant_commercial.sql','0017_courier_workspace.sql','0018_control_center.sql','0019_client_passkeys.sql','0020_privileged_passkeys.sql','0023_google_admin_nonces.sql','0024_commercial_control.sql','0025_public_auth.sql','0026_restaurant_applications.sql','0027_courier_application_details.sql','0028_bank_transfers.sql','0029_finance_receipts.sql','0030_courier_commercial.sql','0031_restaurant_brand_images.sql','0032_restaurant_email_access.sql','0033_restaurant_application_email.sql','0034_order_live_location.sql','0035_courier_incidents.sql','0036_app_failure_reports.sql','0040_control_native_tickets.sql','0041_delivery_destinations.sql','0042_product_description.sql','0046_courier_email_onboarding.sql'].map(file=>
  readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
 const PEPPER='test-session-pepper-only-not-production-123456789012345';
 const PIN_SECRET='test-pin-secret-only-not-production-987654321098765';
@@ -2134,4 +2134,61 @@ test('dish description is optional, editable, length-limited and returned in the
  assert.equal((await put('PATCH',{description:'x'.repeat(221)},uri+'/'+id)).status,400);
  assert.equal((await put('PATCH',{description:''},uri+'/'+id)).status,200);
  assert.equal((await show()).description,'');
+});
+
+test('courier email onboarding requires a phone, Control approval and a single-use code',async()=>{
+ const f=await fixture(),origin='https://dvolada-qa.dvoladanexora.workers.dev';
+ const admin={id:f.tokens.platformAdmin.id,t:randomBytes(32).toString('base64url')};
+ const email='example-courier@example.com',pwd='A local courier test passphrase';
+ Object.assign(f.env,{CORS_ORIGINS:origin,DVOLADA_QA_HOST:new URL(origin).hostname,GOOGLE_ADMIN_ONLY:'true',QA_PUBLIC_AUTH:'true',
+  QA_CLIENT_ACCESS:'true',GOOGLE_ADMIN_CLIENT_ID:'control-test.apps.googleusercontent.com',GOOGLE_ADMIN_EMAILS:'admin.courier.test@gmail.com'});
+ f.DB.db.prepare('UPDATE users SET verified_email=?,firebase_uid=? WHERE id=?').run('admin.courier.test@gmail.com','google-admin:local-courier-test-admin',admin.id);
+ f.DB.db.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,device_label,expires_at) VALUES(?,?,?,?,unixepoch()+3600)')
+  .run(randomUUID(),admin.id,await hmacHex(PEPPER,'google-control:v1:session:'+admin.t),'Centro de Control Google');
+ const call=(path,{body,method=body?'POST':'GET',headers={},host=origin}={})=>worker.fetch(new Request(host+'/api/v1/'+path,{
+  method,headers:{...(body?{'Content-Type':'application/json',Origin:host}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})
+ }),f.env);
+ const control={'X-Dvolada-Admin':'1',Cookie:'__Host-dvolada-control='+admin.t};
+ const form={email:email.toUpperCase(),displayName:'Persona de prueba',phone:'+50490000001',zone:'Zona de prueba',transport:'moto'};
+ assert.equal((await call('auth/client/config').then(r=>r.json())).courierEmailOnboarding,true);
+ assert.equal((await call('courier-email-applications',{body:{...form,phone:''}})).status,400);
+ assert.equal((await call('courier-email-applications',{body:form,headers:{Origin:'https://not-allowed.invalid'}})).status,403);
+ const submit=body=>call('courier-email-applications',{body});
+ const initial=await submit(form);assert.equal(initial.status,202);assert.equal(initial.headers.get('Set-Cookie'),null);assert.deepEqual(await initial.json(),{received:true});
+ assert.deepEqual(await (await submit({...form,email,phone:'+50490000002'})).json(),{received:true});
+ assert.equal(f.DB.db.prepare("SELECT COUNT(*) n FROM users WHERE phone_e164=?").get(form.phone).n,0);
+ const activate=(email,code)=>call('auth/courier/password/activate',{body:{email,code,password:pwd}});
+ const login=(email,password)=>call('auth/courier/password/login',{body:{email,password}});
+ assert.equal((await login(email,pwd)).status,401);
+ const route='admin/courier-email-applications';
+ assert.equal((await call(route,{headers:{Authorization:'Bearer '+f.tokens.courier.token}})).status,403);
+ const list=await call(route,{headers:control});assert.equal(list.status,200);
+ const {applications:[app]}=await list.json();
+ assert.equal(app.phone_e164,form.phone);assert.equal(app.status,'pending');assert.equal(app.email,email);
+ assert.equal(app.invitation_hash,undefined);
+ const approve=(action,revision)=>call(route+'/'+app.id,{method:'PATCH',headers:control,body:{action,revision}});
+ const first=await approve('approve',app.revision);assert.equal(first.status,200);
+ const one=await first.json();assert.match(one.code,/^[A-Za-z0-9_-]{43}$/);
+ assert.equal((await approve('approve',app.revision)).status,409);
+ const rotate=await approve('reissue',app.revision+1);assert.equal(rotate.status,200);
+ const two=await rotate.json();assert.notEqual(one.code,two.code);
+ assert.equal((await activate(email,one.code)).status,401);
+ assert.equal((await activate('different@example.com',two.code)).status,401);
+ assert.equal((await activate(email,two.code)).status,204);
+ assert.equal((await activate(email,two.code)).status,401);
+ const state=f.DB.db.prepare('SELECT status,password_hash,invitation_hash FROM courier_email_applications WHERE id=?').get(app.id);
+ assert.equal(state.status,'active');assert.equal(state.invitation_hash,null);assert.notEqual(state.password_hash,pwd);
+ const signed=await login(email,pwd);assert.equal(signed.status,204);
+ const cookie=signed.headers.getSetCookie()[0].split(';')[0];
+ assert.match(signed.headers.getSetCookie()[0],/Secure; HttpOnly; SameSite=Strict/i);
+ const me=await call('auth/me',{headers:{Cookie:cookie}});assert.equal(me.status,200);
+ assert.equal((await me.json()).user.role,'courier');
+ const courier={'Cookie':cookie,'X-Client-Account':app.id};
+ const profile=await call('courier/profile',{headers:courier});
+ assert.equal(profile.status,200);assert.equal((await profile.json()).profile.available,0);
+ assert.equal((await call('customer/orders',{headers:courier})).status,403);
+ assert.equal((await call(route,{headers:courier})).status,403);
+ assert.equal((await call('auth/logout',{method:'POST',headers:{...courier,Origin:origin}})).status,204);
+ assert.equal((await call('courier/profile',{headers:courier})).status,401);
+ assert.equal((await f.call('/api/v1/courier/profile',{by:'courier'})).status,200);
 });

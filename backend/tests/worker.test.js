@@ -561,7 +561,7 @@ test('QA outbox targets only the current order parties and deduplicates sends ac
  await drainQaOrderPush(f.env,fetcher);
  assert.equal(sent.length,0);
  Object.assign(f.env,{
-  QA_ORDER_PUSH_ENABLED:'true', QA_ONESIGNAL_REST_API_KEY:'mock-only', QA_ONESIGNAL_APP_ID:randomUUID(),
+  DVOLADA_QA_HOST:'dvolada-qa.dvoladanexora.workers.dev', QA_ORDER_PUSH_ENABLED:'true', QA_ONESIGNAL_REST_API_KEY:'mock-only', QA_ONESIGNAL_APP_ID:randomUUID(),
   QA_ONESIGNAL_ORIGIN:'https://dvolada-qa.dvoladanexora.workers.dev', QA_ONESIGNAL_IDENTITY_VERIFIED:'true',
   QA_ONESIGNAL_SIGNING_KEY:privateKey.export({format:'pem',type:'pkcs8'}),
  });
@@ -2007,6 +2007,14 @@ test('restaurant logo and cover persist independently and stay scoped to the ten
  assert.deepEqual((await f.call(path,{by:'staffA',restaurantId:f.restaurants[0]})).body.images,
   {logo:'data:image/png;base64,'+image,cover:'data:image/png;base64,'+image});
  assert.deepEqual((await f.call(path,{by:'staffB',restaurantId:f.restaurants[1]})).body.images,{});
+ const remove=(kind,by,restaurantId)=>f.call(path+'/'+kind,{by,restaurantId,method:'DELETE',origin:'https://dvolada.example'});
+ assert.equal((await remove('logo','brandingKitchen',f.restaurants[0])).status,403);
+ assert.equal((await remove('logo','staffB',f.restaurants[0])).status,403);
+ assert.equal((await remove('logo','staffA',f.restaurants[0])).status,200);
+ assert.deepEqual((await f.call(path,{by:'staffA',restaurantId:f.restaurants[0]})).body.images,{cover:'data:image/png;base64,'+image});
+ assert.equal((await remove('logo','staffA',f.restaurants[0])).status,200);
+ assert.equal((await remove('other','staffA',f.restaurants[0])).status,404);
+
 });
 
 test('control can read restaurant applications beyond the first page',async()=>{

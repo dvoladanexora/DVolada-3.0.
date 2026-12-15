@@ -40,7 +40,7 @@ function RestaurantBranding({api,id,run,busy,offline}){
  </div>;
 }
 
-export function RestaurantProfile({api,id,run,busy,offline}){
+export function RestaurantProfile({api,id,run,busy,offline,showBranding=true,onSaved}){
  const [profile,setProfile]=useState(null),[error,setError]=useState('');
  const [expanded,setExpanded]=useState(new Set()),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false);
  const savingNow=useRef(false);
@@ -64,13 +64,13 @@ export function RestaurantProfile({api,id,run,busy,offline}){
    const number=value=>value===null||value===''?null:Number(value);
    const result=await run(()=>api.saveRestaurantProfile(id,{...profile,latitude:number(profile.latitude),longitude:number(profile.longitude)}),{refresh:false});
    if(!result?.profile){setError('No se confirmó el guardado. Tus cambios siguen abiertos.');return}
-   setProfile(result.profile);setExpanded(new Set());setSaved(true);
+   setProfile(result.profile);setExpanded(new Set());setSaved(true);onSaved?.(result.profile);
   }catch{setError('No se confirmó el guardado. Tus cambios siguen abiertos.')}
   finally{savingNow.current=false;setSaving(false)}
  }
  return <section className="dvl-panel"><h2>Perfil del restaurante</h2>
   {error&&<p role="alert">{error}</p>}
-  <RestaurantBranding {...{api,id,run,busy,offline}}/>
+  {showBranding&&<RestaurantBranding {...{api,id,run,busy,offline}}/>}
   {profile&&<form className="dvl-stack" onSubmit={save}>
    <label>Descripción<textarea rows={3} maxLength={500} {...field('description')}/></label>
    <label>Dirección<input maxLength={250} {...field('address')}/></label>

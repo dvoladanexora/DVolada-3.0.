@@ -10,7 +10,8 @@ import {purgeExpiredOrderLocations} from '../backend/src/order-live-location.js'
 const require=createRequire(import.meta.url);
 const wrangler=process.env.DVOLADA_QA_WRANGLER||'wrangler';
 const {unstable_splitSqlQuery:splitSql}=require(wrangler);
-const {Miniflare}=createRequire(require.resolve(wrangler))('miniflare');
+const {Miniflare:NativeMiniflare,convertV4MiniflareOptions}=createRequire(require.resolve(wrangler))('miniflare');
+class Miniflare extends NativeMiniflare {constructor(opts){super(convertV4MiniflareOptions?convertV4MiniflareOptions(opts):opts)}}
 const host='dvolada-qa.dvoladanexora.workers.dev',origin='https://'+host;
 const bindings={DVOLADA_QA_HOST:host,CORS_ORIGINS:origin,QA_CLIENT_ACCESS:'true',
  DVOLADA_ORDER_TRACKING:'true',SESSION_PEPPER:'test-only-dvolada-location-session-pepper',

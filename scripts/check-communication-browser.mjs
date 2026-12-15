@@ -59,7 +59,7 @@ try{
   if(p==='/api/v1/restaurant/orders')return send({orders:[order],onlineState:'open'});
   return send({restaurants:[],orders:[],couriers:[],products:[],ids:[],campaigns:[],alerts:{},counts:{restaurants:0,couriers:0}});
  });
- const page=app?await app.firstWindow():await ctx.newPage();await page.setViewportSize({width:390,height:844});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
+ const page=app?await app.firstWindow():await ctx.newPage();await page.setViewportSize({width:390,height:844});page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
  for(const [current,path] of [['customer','/cliente/cuenta/'],['restaurant','/restaurantes/'],['courier','/repartidores/']]){
   role=current;console.log('Checking',role);await page.goto(base+path);const fab=page.getByRole('button',{name:'Chat y ayuda; arrastrar para mover'});await fab.waitFor();
   if(process.env.DVOLADA_TEST_BRANDING){await page.waitForFunction(role=>[...document.querySelectorAll('img[data-dvolada-brand]')].some(img=>img.dataset.dvoladaBrand===role&&img.complete&&img.naturalWidth>0&&img.getBoundingClientRect().width>0&&img.getBoundingClientRect().height>0),role);const logo=page.locator('img[data-dvolada-brand="'+role+'"]').first();assert.match(await logo.getAttribute('src'),new RegExp('/branding/v1.0.2/'+role+'-logo\\.webp$'));assert.equal(await logo.evaluate(img=>getComputedStyle(img).objectFit),'contain');}

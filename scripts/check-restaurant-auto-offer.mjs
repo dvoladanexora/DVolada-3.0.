@@ -10,7 +10,8 @@ import {qaPushAudience} from '../backend/src/qa-order-push.js';
 const require=createRequire(import.meta.url);
 const runtime=process.env.DVOLADA_QA_WRANGLER||'wrangler';
 const {unstable_splitSqlQuery:split}=require(runtime);
-const {Miniflare}=createRequire(require.resolve(runtime))('miniflare');
+const {Miniflare:NativeMiniflare,convertV4MiniflareOptions}=createRequire(require.resolve(runtime))('miniflare');
+class Miniflare extends NativeMiniflare {constructor(opts){super(convertV4MiniflareOptions?convertV4MiniflareOptions(opts):opts)}}
 const host='dvolada-qa.dvoladanexora.workers.dev',origin='https://'+host;
 const bindings={DVOLADA_QA_HOST:host,CORS_ORIGINS:origin,QA_CLIENT_ACCESS:'true',QA_PUBLIC_AUTH:'true',
  QA_PUSH_ALLOWED:'false',DVOLADA_RESTAURANT_EMAIL_ACCESS:'true',SESSION_PEPPER:'fixture-only-auto-offer-session-secret-2026',

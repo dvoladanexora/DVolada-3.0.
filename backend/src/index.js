@@ -383,7 +383,7 @@ async function route(req,env){
   if(method==='GET'&&path==='/api/v1/restaurant/branding')
    return respond(req,env,200,await restaurantBranding(req,env,actor,access));
   const brandImage=/^\/api\/v1\/restaurant\/branding\/(logo|cover)$/.exec(path);
-  if(method==='POST'&&brandImage)
+  if(['POST','DELETE'].includes(method)&&brandImage)
    return respond(req,env,200,await restaurantBranding(req,env,actor,access,brandImage[1]));
   const managePhoto=/^\/api\/v1\/restaurant\/products\/([0-9a-f-]+)\/photo$/i.exec(path);
   if(method==='POST'&&managePhoto)return respond(req,env,200,await savePhoto(req,env,actor,access,managePhoto[1]));

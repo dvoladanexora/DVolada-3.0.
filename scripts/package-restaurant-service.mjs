@@ -1,0 +1,6 @@
+import {readFile,readdir,writeFile} from 'node:fs/promises';import {gzipSync} from 'node:zlib';
+const files=await readdir('dist/assets'),assets={};
+for(const f of files){if(!/\.(js|css)$/.test(f))throw Error('Review asset '+f);assets['/assets/'+f]=[f.endsWith('.js')?'application/javascript; charset=utf-8':'text/css; charset=utf-8',gzipSync(await readFile('dist/assets/'+f)).toString('base64')]}
+const html=await readFile('dist/restaurantes/index.html','utf8'),js=/type="module"[^>]*src="([^"]+)"/.exec(html)[1],css=/rel="stylesheet"[^>]*href="(\/assets\/[^"]+)"/.exec(html)[1];
+await writeFile('dist/restaurant-service.mjs',`const assets=${JSON.stringify(assets)};export default {fetch(req){const a=assets[new URL(req.url).pathname];if(!a||!['GET','HEAD'].includes(req.method))return new Response('Not found',{status:404});const bytes=Uint8Array.from(atob(a[1]),c=>c.charCodeAt(0));return new Response(req.method==='HEAD'?null:bytes,{encodeBody:'manual',headers:{'Content-Type':a[0],'Content-Encoding':'gzip','Cache-Control':'public,max-age=31536000,immutable','X-Content-Type-Options':'nosniff'}})}};`);
+await writeFile('dist/restaurant-entry.json',JSON.stringify({js,css,assetCount:files.length}));console.log(JSON.stringify({js,css,assetCount:files.length}));

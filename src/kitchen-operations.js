@@ -96,3 +96,18 @@ export function openKitchenTicket(order,businessName,openWindow=()=>window.open(
  popup.print?.();
  return true;
 }
+
+/** Keep live board records when the server sends the same snapshot again. */
+export function reconcileKitchenOrders(previous,incoming){
+ const old=new Map(previous.map(o=>[o.id,o]));
+ const next=incoming.map(order=>{
+  const before=old.get(order.id);
+  if(!before||!['version','status','orderNumber','createdAt','updatedAt','stageAt','deliveryMethod','note','flashGiftName'].every(key=>before[key]===order[key]))return order;
+  if(!Array.isArray(before.items)||!Array.isArray(order.items)||before.items.length!==order.items.length)return order;
+  return before.items.every((item,index)=>{
+   const nextItem=order.items[index];
+   return item.name===nextItem.name&&item.qty===nextItem.qty&&kitchenLineExtras(item)===kitchenLineExtras(nextItem);
+  })?before:order;
+ });
+ return next.length===previous.length&&next.every((o,i)=>o===previous[i])?previous:next;
+}

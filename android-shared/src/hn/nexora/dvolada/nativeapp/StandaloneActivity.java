@@ -12,6 +12,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -50,28 +51,25 @@ public abstract class StandaloneActivity extends Activity {
  protected abstract String startUrl();protected abstract String appName();protected abstract String role();
  protected String appVersion(){return "1.0.4";}
  protected void configureWebView(WebView view){}
+ protected boolean followsSystemChrome(){return false;}
+ private int webBackground(){
+  if(!followsSystemChrome())return Color.rgb(255,249,245);
+  android.content.res.TypedArray values=obtainStyledAttributes(new int[]{android.R.attr.colorBackground});
+  try{return values.getColor(0,Color.BLACK);}finally{values.recycle();}
+ }
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private boolean trusted(String url){if(url==null)return false;Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);}
  private boolean own(WebView v){return trusted(v.getUrl())||(v!=main&&"about:blank".equals(v.getUrl())&&main!=null&&trusted(main.getUrl()));}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-  root=new FrameLayout(this);
-  final boolean courierChrome="courier".equals(role());
-  final int chrome=courierChrome?Color.rgb(21,21,32):Color.rgb(255,249,245);
-  root.setBackgroundColor(chrome);
-  if(courierChrome){
-   getWindow().setStatusBarColor(chrome);getWindow().setNavigationBarColor(chrome);
-   final View decor=getWindow().getDecorView();
-   if(Build.VERSION.SDK_INT>=26)decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
-   else if(Build.VERSION.SDK_INT>=23)decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-  }
+  root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(255,249,245));
   root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){@Override public WindowInsets onApplyWindowInsets(View v,WindowInsets i){v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;}});
   setContentView(root);main=web();root.addView(main,new FrameLayout.LayoutParams(-1,-1));
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);root.addView(progress,new FrameLayout.LayoutParams(-1,dp(3),Gravity.TOP));
   lastUrl=startUrl();if(!trusted(lastUrl))throw new IllegalStateException("Invalid app endpoint");if(state==null||main.restoreState(state)==null)main.loadUrl(lastUrl);
  }
  private WebView web(){
-  final WebView v=new WebView(this);v.setBackgroundColor(Color.rgb(255,249,245));WebSettings s=v.getSettings();
+  final WebView v=new WebView(this);v.setBackgroundColor(webBackground());WebSettings s=v.getSettings();
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setGeolocationEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);
   s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   s.setSupportMultipleWindows(true);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setMediaPlaybackRequiresUserGesture(true);
@@ -116,6 +114,12 @@ public abstract class StandaloneActivity extends Activity {
  }
  private boolean route(WebView v,String url,boolean gesture){
   if(gesture&&v==main&&own(v)&&"courier".equals(role())&&"/repartidores/".equals(Uri.parse(v.getUrl()).getPath())&&openDeliveryDirections(Uri.parse(url)))return true;
+  if("dvolada-native:kitchen-orientation/landscape".equals(url)||"dvolada-native:kitchen-orientation/auto".equals(url)){
+   if(v==main&&own(v)&&"restaurant".equals(role())&&"/restaurantes/".equals(Uri.parse(v.getUrl()).getPath())){
+    setRequestedOrientation(url.endsWith("/landscape")?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+   }
+   return true;
+  }
   if("dvolada-native:notification-settings".equals(url)){
    if(v==main&&own(v)&&!"control".equals(role()))showAndroidNoticeSettings();return true;
   }
@@ -224,7 +228,7 @@ public abstract class StandaloneActivity extends Activity {
  }
  @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==NOTIFICATIONS){showAndroidNoticeSettings();return;}if(request==LOCATION&&locationCallback!=null){boolean allowed=false;for(int r:results)if(r==PackageManager.PERMISSION_GRANTED)allowed=true;locationCallback.invoke(locationOrigin,allowed,false);locationCallback=null;}}
  private void error(String message){
-  if(problem==null){problem=new LinearLayout(this);problem.setOrientation(1);problem.setGravity(Gravity.CENTER);problem.setPadding(dp(28),dp(28),dp(28),dp(28));problem.setBackgroundColor(Color.rgb(255,249,245));try(InputStream input=getAssets().open("app_logo.png")){ImageView image=new ImageView(this);image.setImageBitmap(BitmapFactory.decodeStream(input));image.setScaleType(ImageView.ScaleType.FIT_CENTER);problem.addView(image,new LinearLayout.LayoutParams(-1,dp(125)));}catch(Exception ignored){}
+  if(problem==null){problem=new LinearLayout(this);problem.setOrientation(1);problem.setGravity(Gravity.CENTER);problem.setPadding(dp(28),dp(28),dp(28),dp(28));problem.setBackgroundColor(webBackground());try(InputStream input=getAssets().open("app_logo.png")){ImageView image=new ImageView(this);image.setImageBitmap(BitmapFactory.decodeStream(input));image.setScaleType(ImageView.ScaleType.FIT_CENTER);problem.addView(image,new LinearLayout.LayoutParams(-1,dp(125)));}catch(Exception ignored){}
    TextView text=new TextView(this);text.setTag("message");text.setTextSize(17);text.setGravity(Gravity.CENTER);problem.addView(text);Button retry=new Button(this);retry.setText("Volver a intentar");problem.addView(retry);retry.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){main.loadUrl(trusted(lastUrl)?lastUrl:startUrl());}});root.addView(problem,new FrameLayout.LayoutParams(-1,-1));}
   ((TextView)problem.findViewWithTag("message")).setText(message);problem.setVisibility(View.VISIBLE);progress.setVisibility(View.GONE);
  }

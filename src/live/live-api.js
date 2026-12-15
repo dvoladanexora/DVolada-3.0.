@@ -119,6 +119,8 @@ export function createLiveApi({baseUrl,getSessionToken,getClientAccount=()=>null
   restaurantBranding:id=>request('/api/v1/restaurant/branding',{restaurantId:id}),
   saveRestaurantImage:(id,kind,base64)=>request('/api/v1/restaurant/branding/'+s(kind),
    {restaurantId:id,method:'POST',body:{base64}}),
+  removeRestaurantImage:(id,kind)=>request('/api/v1/restaurant/branding/'+s(kind),{restaurantId:id,method:'DELETE'}),
+  restaurantReputation:id=>request('/api/v1/restaurant/profile-reputation',{restaurantId:id}),
   restaurantProfile:id=>request('/api/v1/restaurant/profile',{restaurantId:id}),
   saveRestaurantProfile:(id,body)=>request('/api/v1/restaurant/profile',{restaurantId:id,method:'PATCH',body}),
   staffAuthenticate:(action,code)=>request('/api/v1/auth/staff/'+s(action),{auth:false,method:'POST',body:{code}}),

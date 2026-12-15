@@ -1,3 +1,5 @@
+import RestaurantProfilePanel from './RestaurantProfilePanel.jsx';
+import RestaurantNavigation from './RestaurantNavigation.jsx';
 import CommunicationHub from './CommunicationHub.jsx';
 import ControlReportBell from './ControlReportBell.jsx';
 import AppFailureQueue from './AppFailureQueue.jsx';
@@ -14,7 +16,7 @@ import {ManualCourier} from './CourierCommercial.jsx';
 import {RestaurantApplicationQueue} from './RestaurantApplications.jsx';
 import {RestaurantActivationForm} from './RestaurantActivation.jsx';
 import RestaurantKitchenDisplay from '../RestaurantKitchenDisplay.jsx';
-import {openKitchenTicket} from '../kitchen-operations.js';
+import {openKitchenTicket,reconcileKitchenOrders} from '../kitchen-operations.js';
 import SlideConfirm from '../SlideConfirm.jsx';
 import {playOrderChirp} from '../order-chirp.js';
 import {ControlNavigation,ControlSubnavigation,ControlOverview,ControlWorkspace,CourierDirectory} from './ControlWorkspace.jsx';
@@ -23,12 +25,12 @@ import {CustomerLocation,duringRoute} from './DeliveryTracking.jsx';
 import {StaffSignIn,StaffSecret,ManageStaffAccess,SettlementPanel} from './RestaurantCommercial.jsx';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {ShoppingBag,Store,Bike,ShieldCheck,ShoppingCart,History,Users,Home,LogOut,RefreshCw,WifiOff,ArrowRight,Package,CheckCircle2,ChefHat,BookOpen,Wallet,Settings,Receipt} from 'lucide-react';
+import {ShoppingBag,Store,Bike,ShieldCheck,ShoppingCart,History,Users,Home,LogOut,RefreshCw,WifiOff,ArrowRight,Package,CheckCircle2,Sun,Moon,UserRound,Settings,Bell,BellOff,List,LayoutGrid} from 'lucide-react';
 import {createLiveApi,LiveApiError} from './live-api.js';
 import './live.css';
 import { enableQaPush, disableQaPush, hasQaPushPreference, QA_PUSH_PREFERENCE, androidPushShell } from './onesignal-push.js';
 import {nativePushAvailable,hasNativePushPreference,enableNativePush,disableNativePush,refreshNativePush} from './native-push.js';
-import {applyDvoladaTheme} from '../theme-policy.js';
+import {applyDvoladaTheme,isDarkTheme} from '../theme-policy.js';
 import ClientAccess,{ClientCodes} from './ClientAccess.jsx';
 import GoogleAdminSignIn from './GoogleAdminSignIn.jsx';
 import {CustomerGoogleButton,PasswordAccess,AccountBiometrics} from './PublicAccountAccess.jsx';
@@ -217,12 +219,22 @@ export default function LiveApp({CustomerHome,audience}){
  const [selectedPin,setSelectedPin]=useState(null),[courierProfile,setCourierProfile]=useState(null),[availableOrders,setAvailableOrders]=useState([]);
  const [adminStats,setAdminStats]=useState(null),[adminRestaurants,setAdminRestaurants]=useState([]);
  const [busy,setBusy]=useState(false),[offline,setOffline]=useState(!navigator.onLine);
- const [theme,setTheme]=useState(()=>{try{return JSON.parse(localStorage.getItem('dv_theme'))||'light'}catch{return 'light'}});
+ const [theme,setTheme]=useState(()=>{try{return JSON.parse(localStorage.getItem('dv_theme'))||(audience==='restaurant'?'system':'light')}catch{return 'system'}});
+ const [systemDark,setSystemDark]=useState(()=>window.matchMedia('(prefers-color-scheme: dark)').matches);
+ const [restOrderLayout,setRestOrderLayout]=useState('list');
+ const restaurantAccountMenu=useRef(null);
+ useEffect(()=>{
+  if(audience!=='restaurant')return;
+  const close=e=>{const menu=restaurantAccountMenu.current;if(menu?.open&&!menu.contains(e.target))menu.open=false};
+  const escape=e=>{const menu=restaurantAccountMenu.current;if(e.key==='Escape'&&menu?.open){menu.open=false;menu.querySelector('summary')?.focus()}};
+  document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);
+  return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)};
+ },[audience]);
  useEffect(()=>{
   const media=window.matchMedia('(prefers-color-scheme: dark)');
-  const update=()=>applyDvoladaTheme({root:document.documentElement,
+  const update=()=>{setSystemDark(media.matches);applyDvoladaTheme({root:document.documentElement,
    themeColorMeta:document.querySelector('meta[name="theme-color"]'),
-   theme,internalPreview:false,prefersDark:media.matches,hour:new Date().getHours()});
+   theme,internalPreview:false,prefersDark:media.matches,hour:new Date().getHours()});};
   update();
   media.addEventListener?.('change',update);
   try{localStorage.setItem('dv_theme',JSON.stringify(theme))}catch{}
@@ -323,7 +335,7 @@ export default function LiveApp({CustomerHome,audience}){
     !poll?api.restaurantCapabilities(restaurantId):null
    ]);
    if(canApply()){
-    if(result){setOrders(result.orders||[]);setNextHistory(result.nextCursor||null)}
+    if(result){const incoming=result.orders||[];setOrders(previous=>board==='kitchen'?reconcileKitchenOrders(previous,incoming):incoming);setNextHistory(result.nextCursor||null)}
     if(menu)setManageProducts(menu.products||[]);
     if(capabilities)setRestaurantCapabilities(capabilities);
    }
@@ -675,12 +687,27 @@ export default function LiveApp({CustomerHome,audience}){
  const canManage=['owner','manager'].includes(selectedBusiness?.staff_role);
  const kitchenRole=selectedBusiness?.staff_role==='kitchen';
  const cashRole=selectedBusiness?.staff_role==='cashier';
- const kitchenView=kitchenRole||(canManage&&restaurantTab==='kitchen');
- const boardOrders=kitchenView?[...orders].sort((a,b)=>a.createdAt-b.createdAt||a.orderNumber.localeCompare(b.orderNumber)):orders;
+ const restaurantSettingsOpen=audience==='restaurant'&&restaurantTab==='settings';
+ const kitchenView=!restaurantSettingsOpen&&(kitchenRole||(canManage&&restaurantTab==='kitchen'));
+ const boardOrders=orders;
+ const kitchenOrders=useMemo(()=>kitchenView?orders.map(order=>({...order,kind:'food',placeId:selectedRestaurantId,orderNo:order.orderNumber,
+  delivery:order.deliveryMethod,createdAt:order.createdAt*1000,acceptedAt:order.stageAt*1000,preparingAt:order.stageAt*1000,
+  readyAt:order.stageAt*1000,notes:[order.note,order.flashGiftName&&('Regalo: '+order.flashGiftName)].filter(Boolean).join(' · ')})):[],[orders,kitchenView,selectedRestaurantId]);
+ const kitchenActions=useRef(null);
+ kitchenActions.current={
+  change:(order,next)=>action(()=>api.restaurantStatus(selectedRestaurantId,order,next,newKey())),
+  print:order=>{if(!openKitchenTicket(order,selectedBusiness?.name))setError('Permití abrir la comanda para imprimirla.')},
+  detail:showRestaurantOrder
+ };
+ const kitchenChange=useCallback((...args)=>kitchenActions.current.change(...args),[]);
+ const kitchenPrint=useCallback((...args)=>kitchenActions.current.print(...args),[]);
+ const kitchenDetail=useCallback((...args)=>kitchenActions.current.detail(...args),[]);
  const setBoard=tab=>{setRestaurantTab(tab);setHistoryCursor(null);setNextHistory(null);setOrderDetail(null);setSupport(null);setOrders([])};
  const formattedUserId=session?.user?.id||'';
  const adminMode=Boolean(session&&scope==='admin');
  const workspace=Boolean(session&&(!audienceShell||scope===audience));
+ const restaurantShell=workspace&&audience==='restaurant'&&scope==='restaurant';
+ const darkRestaurant=isDarkTheme(theme,{prefersDark:systemDark,hour:new Date().getHours()});
  const applicant=Boolean(session&&audience==='courier'&&scope==='courier-application');
  useEffect(()=>{
   if(!adminMode)return;
@@ -695,6 +722,9 @@ export default function LiveApp({CustomerHome,audience}){
  const mayActivateRestaurant=Boolean(adminMode&&(session.user.privilegedPasskey||session.user.googleAdmin));
  const jump=id=>document.getElementById(id)?.scrollIntoView({block:'start'});
  const sectionAction=(change,value,id)=>()=>{change(value);requestAnimationFrame(()=>jump(id))};
+ const selectRestaurant=e=>{setBoard('active');setManageProducts([]);setRestaurantCapabilities(null);setCouriers([]);setEditPrices({});setCourierChoice({});setSelectedRestaurantId(e.target.value)};
+ const closeRestaurantMenu=()=>{if(restaurantAccountMenu.current)restaurantAccountMenu.current.open=false};
+ const restaurantSettings=(id='restaurant-preferences')=>{closeRestaurantMenu();sectionAction(setBoard,'settings',id)()};
  const shortcuts=workspace?[
   ...(!audienceShell?[['Inicio',Home,()=>window.location.assign('/')]]:[]),
   ...(scope==='customer'?[
@@ -766,7 +796,7 @@ export default function LiveApp({CustomerHome,audience}){
   };
   return <><CustomerHome key={cartAccount} connected customerId={cartAccount} initialPage={initialPage} liveCustomer={liveCustomer} onSignOut={()=>logout()}/>{support&&(support.order||orders.some(o=>o.id===support.id))&&<ClientSupport key={support.id+support.mode} mode={support.mode} order={support.order||orders.find(o=>o.id===support.id)} api={api} offline={offline} close={()=>setSupport(null)} onSessionError={handleSessionError}/>}<CommunicationHub key={'comms-'+cartAccount} role="customer" orders={orders} api={api} offline={offline} openChat={(order,mode)=>setSupport({id:order.id,order,mode})} chatOpen={Boolean(support)} onSessionError={handleSessionError}/></>;
  }
- return <div className={adminMode?"dvl-app dvl-account-shell dvl-admin-shell":session?"dvl-app dvl-account-shell":publicAuth&&!restaurantIntent&&!qaView?"dvl-app dvl-customer-auth":"dvl-app"}>
+ return <div className={adminMode?"dvl-app dvl-account-shell dvl-admin-shell":session?("dvl-app dvl-account-shell"+(restaurantShell?" dvl-restaurant-shell":"")+(restaurantShell&&kitchenView?" dvl-restaurant-kitchen":"")):publicAuth&&!restaurantIntent&&!qaView?"dvl-app dvl-customer-auth":"dvl-app"}>
   {adminMode?<header className="dvl-header dvl-admin-header">
    <a className="dvl-admin-brand" href="/" aria-label="Inicio de Dvolada"><img src={import.meta.env.BASE_URL+'logo.png'} alt="Dvolada"/><span><strong>Dvolada</strong><small>Centro de Control</small></span></a>
    <div className="dvl-admin-header-actions">
@@ -776,21 +806,39 @@ export default function LiveApp({CustomerHome,audience}){
      onOpen={id=>{selectControlSection('appReports');setControlReport(id)}}/>}
     <button type="button" className="dvl-admin-icon-button" aria-label="Mi acceso" title="Mi acceso" onClick={()=>selectControlSection('security')}><Users size={19}/></button>
    </div>
+  </header>:restaurantShell?<header className="dvl-header dvl-restaurant-header">
+   <div className="dvl-brand"><img className="dvl-official-logo" src={import.meta.env.BASE_URL+'logo.png'} alt="Dvolada Restaurantes"/></div>
+   <div className="dvl-rest-name">
+    <strong>{selectedBusiness?.name||session.restaurants?.[0]?.name||'Restaurantes'}</strong>
+   </div>
+   <div className="dvl-rest-header-actions">
+    <button type="button" className="dvl-rest-header-icon" aria-label={darkRestaurant?'Cambiar a modo claro':'Cambiar a modo oscuro'}
+     title={darkRestaurant?'Cambiar a modo claro':'Cambiar a modo oscuro'} onClick={()=>setTheme(darkRestaurant?'light':'dark')}>
+     {darkRestaurant?<Moon size={19} aria-hidden="true"/>:<Sun size={20} aria-hidden="true"/>}
+    </button>
+    <details ref={restaurantAccountMenu} className="dvl-rest-account"><summary className="dvl-rest-header-icon" aria-label="Opciones de cuenta" title="Cuenta"><UserRound size={21} aria-hidden="true"/></summary>
+     <div className="dvl-rest-account-panel"><strong>{session.user.displayName}</strong>
+      <button type="button" className="dvl-restaurant-more-link" onClick={()=>restaurantSettings()}><Settings size={17} aria-hidden="true"/> Configuración</button>
+      <button type="button" className="dvl-restaurant-more-link" onClick={()=>{if(canManage){closeRestaurantMenu();sectionAction(setBoard,'profile','negocio')()}else{closeRestaurantMenu();const profile=document.getElementById('restaurant-account-profile');if(profile)profile.open=true;jump('restaurant-account-profile')}}}><UserRound size={17} aria-hidden="true"/> Mi perfil</button>
+      <button type="button" className="dvl-restaurant-more-link" disabled={busy||offline} onClick={()=>{closeRestaurantMenu();logout()}}><LogOut size={17} aria-hidden="true"/> Cerrar sesión</button>
+     </div>
+    </details>
+   </div>
   </header>:<header className="dvl-header"><div className="dvl-brand"><img className="dvl-official-logo" src={import.meta.env.BASE_URL+'logo.png'} alt="Dvolada" /><div><strong>Dvolada</strong><small>{audienceShell?.name||'Pedí fácil, que te llega de volada'}</small></div></div>
    <div className="dvl-head-actions">{(audience==='restaurant'||audience==='courier')&&<InstallWorkspace/>}{(!audienceShell||audience==='customer')&&<a className="dvl-action secondary" href={audienceShell?.home||'/'}>Inicio</a>}<label className="dvl-theme">Tema<select aria-label="Tema visual" value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Automático</option></select></label>{session&&<span>{session.user.displayName}</span>}{session&&<Action kind="secondary" disabled={busy||offline} onClick={()=>logout()}><LogOut size={15}/> Salir</Action>}</div></header>}
   {adminMode?<ControlNavigation api={api} offline={offline} section={controlSection} setSection={selectControlSection} flash={flashEnabled} commercial={commercial}/>:workspace&&!(scope==='restaurant'&&canManage)&&<nav className="dvl-shortcuts" aria-label="Navegación principal">{shortcuts.map(([label,Icon,action])=>
    <button type="button" key={label} onClick={action}><Icon size={20} aria-hidden="true"/>{label}</button>)}</nav>}
   <main className="dvl-main">
-  <div className="dvl-intro"><span className="dvl-kicker">NEXORA SYSTEMS · DVOLADA ONLINE</span>
+  {!restaurantShell&&<div className="dvl-intro"><span className="dvl-kicker">NEXORA SYSTEMS · DVOLADA ONLINE</span>
    <h1>{audienceShell&&!(workspace&&scope==='restaurant'&&kitchenRole)?audienceShell.name:session?(scope==='restaurant'&&selectedBusiness?.staff_role==='kitchen'?'Cocina':roles[scope]) :(qaView?'Dvolada · Entorno de pruebas':restaurantIntent?'Acceso de restaurantes':customerSection==='mis-pedidos'?'Mis pedidos':customerSection==='carrito'?'Tu carrito':'Dvolada · Mi cuenta')}</h1>
-   <p>{audienceShell&&!workspace?audienceShell.description:adminMode?'Administrá tu red de negocios y entregas.':session?'Gestioná tu actividad en Dvolada.':restaurantIntent?'Ingresá con el acceso de tu negocio.':customerSection==='mis-pedidos'?'Iniciá sesión para consultar tus pedidos y su seguimiento.':customerSection==='carrito'?'Iniciá sesión para continuar tu pedido.':'Accedé para hacer y seguir pedidos con seguridad.'}</p></div>
+   <p>{audienceShell&&!workspace?audienceShell.description:adminMode?'Administrá tu red de negocios y entregas.':session?'Gestioná tu actividad en Dvolada.':restaurantIntent?'Ingresá con el acceso de tu negocio.':customerSection==='mis-pedidos'?'Iniciá sesión para consultar tus pedidos y su seguimiento.':customerSection==='carrito'?'Iniciá sesión para continuar tu pedido.':'Accedé para hacer y seguir pedidos con seguridad.'}</p></div>}
   {offline&&<div className="dvl-offline" role="alert"><WifiOff size={19}/> Sin conexión. Los pedidos se muestran como potencialmente desactualizados; las acciones están bloqueadas.</div>}
   <WaitOrError message={status}/>
   <WaitOrError message={error} warning/>
   <WaitOrError message={refreshWarning}/>
-  {workspace&&(!adminMode||controlSection==='security')&&<details className={adminMode?'dvl-panel dvl-admin-details':undefined}><summary>Datos de vinculación</summary><div className="dvl-id-note"><span>ID de vinculación: <code>{formattedUserId}</code></span><Action kind="text"
+  {workspace&&(!restaurantShell||restaurantSettingsOpen)&&(!adminMode||controlSection==='security')&&<details className={adminMode?'dvl-panel dvl-admin-details':restaurantShell?'dvl-rest-linkage':undefined}><summary>Datos de vinculación</summary><div className="dvl-id-note"><span>ID de vinculación: <code>{formattedUserId}</code></span><Action kind="text"
    onClick={()=>navigator.clipboard?.writeText(formattedUserId).catch(()=>{})}>Copiar</Action></div></details>}
-    {workspace&&(session?.user.privilegedPasskey||session?.user.googleAdmin)&&(!adminMode||controlSection==='security')&&<Action kind="text" disabled={busy||offline}
+    {workspace&&(!restaurantShell||restaurantSettingsOpen)&&(session?.user.privilegedPasskey||session?.user.googleAdmin)&&(!adminMode||controlSection==='security')&&<Action kind="text" disabled={busy||offline}
    onClick={()=>{if(window.confirm('¿Cerrar todas las sesiones de esta cuenta?'))logout(true)}}>Cerrar todas mis sesiones</Action>}
   {staffCredential&&<StaffSecret code={staffCredential} close={()=>setStaffCredential(null)} issued/>}
   {!session&&commercial&&accountEnabled&&(restaurantIntent||qaView)&&<StaffSignIn authenticate={authenticateStaff} disabled={busy||offline}/>}
@@ -821,8 +869,8 @@ export default function LiveApp({CustomerHome,audience}){
   {workspace&&<>
    {(!adminMode||availableScopes.length>1)&&<nav className="dvl-roles" aria-label={audienceShell?'Acciones de esta aplicación':'Paneles autorizados'}>{!audienceShell&&availableScopes.map(s=><button key={s} className={scope===s?'active':''}
     onClick={()=>{setScope(s);setError('');setSupport(null);setSelectedPin(null);setOrderDetail(null)}}>{s==='customer'?<ShoppingBag size={17}/>:s==='restaurant'?<Store size={17}/>:s==='courier'?<Bike size={17}/>:<ShieldCheck size={17}/>} {roles[s]}</button>)}
-    {!adminMode&&<Action kind="secondary" disabled={busy||offline} onClick={()=>run(()=>load(scope,selectedRestaurantId),{refresh:false})}><RefreshCw size={15}/> Actualizar</Action>}
-    {pushActions}
+    {!adminMode&&!restaurantShell&&<Action kind="secondary" disabled={busy||offline} onClick={()=>run(()=>load(scope,selectedRestaurantId),{refresh:false})}><RefreshCw size={15}/> Actualizar</Action>}
+    {!restaurantShell&&pushActions}
    </nav>}
     {session&&['customer','restaurant','courier'].includes(scope)&&<CommunicationHub key={session.user.id+scope} role={scope} orders={orders} api={api} offline={offline} restaurantId={selectedRestaurantId} canChat={scope!=='restaurant'||canManage} openChat={(order,mode)=>setSupport({id:order.id,order,mode})} chatOpen={Boolean(support)} onSessionError={handleSessionError}/>}
     {support&&(support.order||orders.some(order=>order.id===support.id))&&<ClientSupport key={support.id+support.mode}
@@ -934,28 +982,45 @@ export default function LiveApp({CustomerHome,audience}){
     </section>
    </div>}
    {scope==='restaurant'&&<div className={'dvl-stack'+(canManage?' dvl-restaurant-workspace':'')}>
-    <section className="dvl-panel" id="negocio"><div className="dvl-row"><h2>{kitchenRole?'Pantalla de cocina':cashRole?'Caja del restaurante':'Centro de pedidos'}</h2><label>Negocio<select value={selectedRestaurantId}
-     onChange={e=>{setBoard('active');setOrderDetail(null);setSupport(null);setOrders([]);setManageProducts([]);setRestaurantCapabilities(null);setCouriers([]);setEditPrices({});setCourierChoice({});setSelectedRestaurantId(e.target.value)}}>{session.restaurants?.map(r=><option key={r.restaurant_id} value={r.restaurant_id}>{r.name}</option>)}</select></label></div>
-     {canManage&&<nav className="dvl-restaurant-nav" aria-label="Secciones de Restaurante Cloud">
-      {Object.entries({active:['Pedidos',Package],menu:['Menú',BookOpen],cash:['Caja',Wallet],settings:['Configuración',Settings],kitchen:['Cocina',ChefHat],history:['Historial',History],...(commercial?{settlements:['Liquidaciones',Receipt]}:{})}).map(([tab,[label,Icon]])=>
-       <button type="button" key={tab} aria-pressed={restaurantTab===tab} disabled={busy} className={'dvl-action '+(restaurantTab===tab?'':'secondary')}
-        onClick={sectionAction(setBoard,tab,'negocio')}><Icon size={18} aria-hidden="true"/>{label}</button>)}
-     </nav>}
-     {canManage&&restaurantTab==='active'&&<Action onClick={()=>setBoard('menu')} disabled={busy}>Subir comida</Action>}
-     {kitchenRole&&<p>Comandas aceptadas, de la más antigua a la reciente.</p>}
+    <section className={restaurantShell?'dvl-rest-workspace-head':'dvl-panel'} id="negocio">
+     {!restaurantShell&&<div className="dvl-row"><h2>{kitchenRole?'Pantalla de cocina':cashRole?'Caja del restaurante':'Centro de pedidos'}</h2>
+      <label>Negocio<select value={selectedRestaurantId} onChange={selectRestaurant}>
+       {session.restaurants?.map(r=><option key={r.restaurant_id} value={r.restaurant_id}>{r.name}</option>)}</select></label></div>}
+     {restaurantShell&&<div className="dvl-rest-utility">
+      <Action kind="secondary" disabled={busy||offline} onClick={()=>run(()=>load(scope,selectedRestaurantId),{refresh:false})}><RefreshCw size={15} aria-hidden="true"/> Actualizar</Action>
+      {nativePushAvailable()&&pushOwner?<Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>
+       {pushEnabled?<BellOff size={15} aria-hidden="true"/>:<Bell size={15} aria-hidden="true"/>}
+       <span>{pushEnabled?'Desactivar':'Activar'} avisos</span></Action>:pushActions}
+     </div>}
+     {canManage&&<RestaurantNavigation tab={restaurantTab} busy={busy} commercial={commercial}
+      onSelect={tab=>sectionAction(setBoard,tab,'negocio')()}/>}
+     {!restaurantShell&&canManage&&restaurantTab==='active'&&<Action onClick={()=>setBoard('menu')} disabled={busy}>Subir comida</Action>}
+     {kitchenRole&&!restaurantSettingsOpen&&<p>Comandas aceptadas, de la más antigua a la reciente.</p>}
+     {restaurantShell&&!canManage&&<details className="dvl-rest-linkage" id="restaurant-account-profile"><summary>Mi perfil</summary>
+      <p>{session.user.displayName} · {selectedBusiness?.name}</p></details>}
     </section>
+    {restaurantShell&&restaurantSettingsOpen&&<section id="restaurant-preferences" className="dvl-panel dvl-stack"><h2>Configuración</h2>
+      {session.restaurants?.length>1&&<label>Cambiar restaurante<select aria-label="Cambiar restaurante" value={selectedRestaurantId} onChange={selectRestaurant}>
+       {session.restaurants.map(r=><option key={r.restaurant_id} value={r.restaurant_id}>{r.name}</option>)}</select></label>}
+      {!canManage&&<Action kind="secondary" onClick={()=>setBoard('active')}>{kitchenRole?'Volver a Cocina':cashRole?'Volver a Caja':'Volver a Pedidos'}</Action>}
+      <button className="dvl-action secondary" type="button" aria-pressed={theme==='system'} onClick={()=>setTheme('system')}>Usar apariencia del teléfono</button>
+      <InstallWorkspace/>
+     </section>}
     {canManage&&restaurantTab==='settings'&&<>
      {commercial&&selectedBusiness.staff_role==='owner'&&<BankAccountForm key={'bank-'+selectedRestaurantId} api={api} id={selectedRestaurantId} offline={offline}/>}
-     <RestaurantProfile key={selectedRestaurantId} api={api} id={selectedRestaurantId} run={run} busy={busy} offline={offline}/>
+     {!restaurantShell&&<RestaurantProfile key={selectedRestaurantId} api={api} id={selectedRestaurantId} run={run} busy={busy} offline={offline}/>}
      <RestaurantStaff key={'staff-'+selectedRestaurantId} api={api} id={selectedRestaurantId} owner={selectedBusiness.staff_role==='owner'}
       run={run} busy={busy} offline={offline}/>
      {commercial&&selectedBusiness.staff_role==='owner'&&<ManageStaffAccess key={'access-'+selectedRestaurantId}
       api={api} restaurant={selectedRestaurantId} run={run} busy={busy} offline={offline} errorLabel={errorLabel}/>}
     </>}
+    {canManage&&restaurantTab==='profile'&&<RestaurantProfilePanel key={selectedRestaurantId} id={selectedRestaurantId}
+     name={selectedBusiness?.name} api={api} run={run} busy={busy} offline={offline} money={price}
+     openMenu={()=>sectionAction(setBoard,'menu','menu-negocio')()}/>}
     {commercial&&canManage&&restaurantTab==='settlements'&&<SettlementPanel key={selectedRestaurantId}
      api={api} restaurant={selectedRestaurantId} run={run} busy={busy} offline={offline} money={price} errorLabel={errorLabel}/>}
-    {commercial&&(cashRole||(canManage&&restaurantTab==='cash'))&&<TransferQueue key={'transfer-'+selectedRestaurantId} api={api} id={selectedRestaurantId} offline={offline} money={price}/>}
-    {(cashRole||(canManage&&restaurantTab==='cash'))&&<RestaurantCash key={'cash-'+selectedRestaurantId}
+    {commercial&&((cashRole&&!restaurantSettingsOpen)||(canManage&&restaurantTab==='cash'))&&<TransferQueue key={'transfer-'+selectedRestaurantId} api={api} id={selectedRestaurantId} offline={offline} money={price}/>}
+    {((cashRole&&!restaurantSettingsOpen)||(canManage&&restaurantTab==='cash'))&&<RestaurantCash key={'cash-'+selectedRestaurantId}
      api={api} id={selectedRestaurantId} orders={orders} offline={offline} busy={busy} run={run} money={price} refreshOrders={load}/>}
     {canManage&&['active','menu'].includes(restaurantTab)&&<section className="dvl-panel">
      <h2>Disponibilidad del restaurante</h2><div className="dvl-inline dvl-control-actions">
@@ -984,22 +1049,21 @@ export default function LiveApp({CustomerHome,audience}){
       onSaved={()=>load().catch(error=>setError(errorLabel(error)))}/>
      </div>)}</div>
     </section>}
-    {kitchenView&&<RestaurantKitchenDisplay serverBacked connected={!offline} busy={busy}
+    {kitchenView&&<RestaurantKitchenDisplay key={selectedRestaurantId} layoutControls={restaurantShell} serverBacked connected={!offline} busy={busy}
      restaurantId={selectedRestaurantId} restaurantName={selectedBusiness.name}
-     orders={boardOrders.map(order=>({...order,kind:'food',placeId:selectedRestaurantId,orderNo:order.orderNumber,
-      delivery:order.deliveryMethod,createdAt:order.createdAt*1000,acceptedAt:order.stageAt*1000,
-      preparingAt:order.stageAt*1000,readyAt:order.stageAt*1000,
-      notes:[order.note,order.flashGiftName&&('Regalo: '+order.flashGiftName)].filter(Boolean).join(' · ')}))}
-     onChange={(order,next)=>action(()=>api.restaurantStatus(selectedRestaurantId,order,next,newKey()))}
-     onPrint={order=>{if(!openKitchenTicket(order,selectedBusiness.name))setError('Permití abrir la comanda para imprimirla.')}}
-     onDetail={showRestaurantOrder}/>}
-    {kitchenView&&orderDetail?.restaurantId===selectedRestaurantId&&<section className="dvl-panel" aria-label="Detalle de la comanda">
+     orders={kitchenOrders} onChange={kitchenChange} onPrint={kitchenPrint} onDetail={kitchenDetail}
+     detail={orderDetail?.restaurantId===selectedRestaurantId&&<section className="dvl-panel" aria-label="Detalle de la comanda">
      <h2>Comanda {orderDetail.orderNumber}</h2>
      <ul>{orderDetail.items.map((item,i)=><li key={i}>{item.quantity} × {item.name_snapshot}{(item.optionNames||optionsFromReceipt(item).map(option=>option.name)).map(name=>' · '+name)}</li>)}</ul>
      {orderDetail.note&&<p>{orderDetail.note}</p>}<Action kind="secondary" onClick={()=>setOrderDetail(null)}>Cerrar detalle</Action>
-    </section>}
+    </section>}/>}
     {!cashRole&&!kitchenRole&&['active','history'].includes(restaurantTab)&&<>
-    <div className="dvl-grid">{boardOrders.map(o=><OrderCard key={o.id} order={o} kitchen={kitchenRole}>
+    {restaurantShell&&<div className="dvl-rest-orders-heading"><h1>{restaurantTab==='history'?'Historial':'Pedidos'}</h1>
+     <div className="dvl-rest-view" role="group" aria-label="Vista de pedidos">
+      <button type="button" className="dvl-rest-header-icon" aria-pressed={restOrderLayout==='list'} aria-label="Ver en lista" onClick={()=>setRestOrderLayout('list')}><List size={18} aria-hidden="true"/></button>
+      <button type="button" className="dvl-rest-header-icon" aria-pressed={restOrderLayout==='grid'} aria-label="Ver en cuadrícula" onClick={()=>setRestOrderLayout('grid')}><LayoutGrid size={18} aria-hidden="true"/></button>
+     </div></div>}
+    <div className={'dvl-grid'+(restaurantShell?' dvl-rest-orders dvl-rest-orders-'+restOrderLayout:'')}>{boardOrders.map(o=><OrderCard key={o.id} order={o} kitchen={kitchenRole}>
       {o.flashGiftName&&<p>Regalo: {o.flashGiftName}</p>}
       <Action kind="secondary" disabled={busy||offline} onClick={()=>showRestaurantOrder(o)}>Ver comanda</Action>
       {canManage&&<Action kind="secondary" disabled={offline} onClick={()=>setSupport({id:o.id,mode:'restaurant'})}>Chat con cliente</Action>}

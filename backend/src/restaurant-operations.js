@@ -83,6 +83,14 @@ async function readPhoto(req){
 export async function restaurantBranding(req,env,actor,access,kind){
  requireStaff(access.staff_role,manage);
  const id=access.restaurantId;
+ if(req.method==='DELETE'){
+  if(!['logo','cover'].includes(kind))throw new ApiError(404,'PHOTO_NOT_FOUND');
+  await env.DB.batch([
+   env.DB.prepare('DELETE FROM restaurant_brand_images WHERE restaurant_id=? AND kind=?').bind(id,kind),
+   audit(env,actor,access,'restaurant_'+kind+'_removed',id)
+  ]);
+  return {kind,removed:true};
+ }
  if(req.method==='POST'){
   const {mime,base64}=await readPhoto(req);
   await env.DB.batch([

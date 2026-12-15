@@ -75,3 +75,34 @@
 .dv-kitchen-load-more:hover{border-color:var(--accent)}
 .dv-kitchen-load-more:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media(max-width:760px){.dv-kitchen-lane-orders{overscroll-behavior:contain}.dv-kitchen-progress{min-height:52px}.dv-kitchen-order-actions button{min-height:44px}}
+
+.dv-kitchen-view-tools{display:flex;justify-content:flex-end;gap:.15rem;flex-wrap:wrap}
+.dv-kitchen-view-tools button{display:grid;place-items:center;min-width:44px;min-height:44px;background:transparent;color:inherit;border:1px solid transparent;border-radius:.8rem;cursor:pointer}
+.dv-kitchen-view-tools button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--accent)}
+.dv-kitchen-adaptive .dv-kitchen-lanes{grid-template-columns:minmax(0,1fr)}
+.dv-kitchen-adaptive .dv-kitchen-lane-ready{grid-column:auto}
+.dv-kitchen-adaptive .dv-kitchen-lane-orders{max-height:none}
+@media(min-width:680px) and (orientation:landscape), (min-width:900px){
+ .dv-kitchen-view-auto .dv-kitchen-lanes,.dv-kitchen-view-columns .dv-kitchen-lanes{grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
+ .dv-kitchen-adaptive .dv-kitchen-lane>header,.dv-kitchen-adaptive .dv-kitchen-lane-orders,.dv-kitchen-adaptive .dv-kitchen-order{padding:.5rem}
+ .dv-kitchen-adaptive .dv-kitchen-order-top{flex-wrap:wrap}
+ .dv-kitchen-adaptive .dv-kitchen-order-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr))}
+}
+.dv-kitchen-expanded{position:fixed;inset:0;z-index:1400;overflow:auto;padding:calc(.65rem + env(safe-area-inset-top)) calc(.6rem + env(safe-area-inset-right)) calc(.65rem + env(safe-area-inset-bottom)) calc(.6rem + env(safe-area-inset-left));display:grid;align-content:start;background:var(--bg,#faf9f6);overscroll-behavior:contain}
+.dv-kitchen-expanded .dv-kitchen-view-tools{position:sticky;top:0;z-index:4;background:var(--bg,#faf9f6);border-radius:.8rem}
+
+/* Only the document scrolls in normal mode; expanded Cocina has its own single viewport. */
+.dv-kitchen-adaptive .dv-kitchen-lane-orders{
+ overflow:visible;max-height:none;overscroll-behavior:auto;touch-action:pan-y pinch-zoom
+}
+.dv-kitchen-adaptive .dv-kitchen-lane{overflow:clip}
+.dv-kitchen-expanded{touch-action:pan-y pinch-zoom}
+.dv-kitchen-adaptive .dv-kitchen-order{box-shadow:none}
+@supports (content-visibility:auto){
+ .dv-kitchen-adaptive .dv-kitchen-order:nth-child(n+5){
+  content-visibility:auto;contain-intrinsic-block-size:auto 245px
+ }
+}
+.dvl-restaurant-kitchen .dvl-restaurant-header,.dvl-restaurant-kitchen .dvl-restaurant-nav{
+ backdrop-filter:none;background:var(--surface,#fff)
+}

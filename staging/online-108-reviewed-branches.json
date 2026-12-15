@@ -1,0 +1,397 @@
+{
+  "branches": [
+    {
+      "branch": "qa/dvolada-bip-bip-android-20261214",
+      "head": "620e5d223025d77ebf79bbe449b208437afec5ce",
+      "tipChangedFiles": [
+        "ANDROID-ORDER-BIP-BIP-QA.md",
+        "mobile-push-android/app/build.gradle",
+        "mobile-push-android/app/src/main/AndroidManifest.xml",
+        "mobile-push-android/app/src/main/java/hn/nexora/dvolada/mobile/MainActivity.java",
+        "mobile-push-android/app/src/main/java/hn/nexora/dvolada/mobile/OrderChirpExtension.java",
+        "mobile-push-android/app/src/main/res/raw/dvolada_bip_bip.wav"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-calificacion-entrega-20261214",
+      "head": "918addee977227867486179c8661d447a06ac770",
+      "tipChangedFiles": [
+        "QA-PRIVATE-DELIVERY-RATINGS.md",
+        "backend/migrations/0052_private_delivery_ratings.sql",
+        "staging/qa-delivery-ratings-client.js",
+        "staging/qa-delivery-ratings-overlay.js",
+        "staging/qa-delivery-ratings-style.css"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-campanita-control-20261214",
+      "head": "3dfbba02440aa1930a6188d5db5eaf283d5ef6ab",
+      "tipChangedFiles": [
+        "backend/src/app-failure-reports.js",
+        "backend/tests/worker.test.js",
+        "src/live/AppFailureQueue.jsx",
+        "src/live/ControlReportBell.jsx",
+        "src/live/LiveApp.jsx",
+        "src/live/live-api.js",
+        "src/live/live.css"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-configuracion-repartidores-20261214",
+      "head": "73cd18577e42b126db8a7cd4254a90c8034ca487",
+      "tipChangedFiles": [
+        "staging/qa-courier-settings-overlay.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-control-1.0.6-ready-20261214",
+      "head": "8d0e98e5c730bb578c8d2d66b9e42e1fb38c8e98",
+      "tipChangedFiles": [
+        "CONTROL-REPORT-PUSH-README.md"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-control-push-android-20261214",
+      "head": "9796f367cae3f1d2bb081312b3ea29655f13c916",
+      "tipChangedFiles": [
+        "CONTROL-REPORT-PUSH-README.md",
+        "android-shared/src/hn/nexora/dvolada/nativeapp/StandaloneActivity.java",
+        "backend/migrations/0045_control_report_push.sql",
+        "backend/src/native-push-identity.js",
+        "backend/src/qa-control-report-push.js",
+        "backend/tests/worker.test.js",
+        "mobile-push-android/app/build.gradle",
+        "mobile-push-android/app/src/main/AndroidManifest.xml",
+        "mobile-push-android/app/src/main/java/hn/nexora/dvolada/mobile/MainActivity.java",
+        "mobile-push-android/app/src/main/java/hn/nexora/dvolada/mobile/NativePush.java",
+        "mobile-push-android/app/src/main/java/hn/nexora/dvolada/mobile/PushApplication.java",
+        "mobile-push-android/app/src/main/res/drawable/ic_stat_onesignal_default.xml",
+        "mobile-push-android/build.gradle",
+        "mobile-push-android/gradle.properties",
+        "mobile-push-android/prepare.py",
+        "mobile-push-android/settings.gradle",
+        "scripts/package-control-report-push.mjs",
+        "scripts/package-native-push-worker.mjs",
+        "src/native-control-report-push-ui.js",
+        "staging/qa-control-report-push.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-control-push-final-20261214",
+      "head": "92f43c1d7444224940ca3ff9cd7c4bbe796269b9",
+      "tipChangedFiles": [
+        ".gitignore",
+        "CONTROL-REPORT-PUSH-README.md",
+        "backend/src/qa-control-report-push.js",
+        "backend/tests/worker.test.js",
+        "mobile-push-android/app/build.gradle",
+        "mobile-push-android/app/src/main/java/hn/nexora/dvolada/mobile/PushApplication.java",
+        "scripts/package-control-report-push.mjs",
+        "tests/control-report-push-adapter.test.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-descripcion-platos-20261214",
+      "head": "dec5154217c04eee6555b51741a2f4f3380658d5",
+      "tipChangedFiles": [
+        "backend/migrations/0042_product_description.sql",
+        "backend/src/index.js",
+        "backend/src/management.js",
+        "backend/tests/worker.test.js",
+        "src/live/LiveApp.jsx",
+        "src/live/OpenAccessApp.jsx",
+        "src/live/PublishFood.jsx",
+        "src/live/RestaurantSettings.jsx",
+        "src/main.jsx",
+        "src/style.css"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-fotos-gps-navegacion-20261214",
+      "head": "e1d2977ae89e1e8134b110e3f44eb26f0e35174b",
+      "tipChangedFiles": [
+        "backend/migrations/0040_control_native_tickets.sql",
+        "backend/migrations/0041_delivery_destinations.sql",
+        "backend/src/control-native-auth.js",
+        "backend/src/delivery-destination.js",
+        "backend/src/index.js",
+        "backend/src/orders.js",
+        "backend/src/restaurant-applications.js",
+        "backend/tests/restaurant-application-validation.test.js",
+        "backend/tests/worker.test.js",
+        "scripts/check-operations-browser.mjs",
+        "scripts/package-native-control-worker.mjs",
+        "src/live/CheckoutDestination.jsx",
+        "src/live/CourierWorkspace.jsx",
+        "src/live/CustomerCommerce.jsx",
+        "src/live/LiveApp.jsx",
+        "src/live/RestaurantApplications.jsx",
+        "src/live/delivery-destination.js",
+        "src/live/live-api.js",
+        "src/live/restaurant-application-error.js",
+        "src/native-control-ui.js",
+        "src/restaurant-menu-rules.js",
+        "tests/delivery-destination.test.js",
+        "tests/restaurant-application-error.test.js",
+        "tests/restaurant-navigation-source.test.js",
+        "tests/security-review.test.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-ganancias-overlay-20261214",
+      "head": "4dc47fb94a89819f4a6401e850cee75331b27d8f",
+      "tipChangedFiles": [
+        "qa/courier-earnings-20261214/runtime-patch.json"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-horarios-plegables-20261214",
+      "head": "b8e28705b5da20727f8291af6a66a195523cd6fb",
+      "tipChangedFiles": [
+        "src/live/RestaurantSettings.jsx"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-integracion-pedidos-20261214",
+      "head": "d84f21351628861eded058892dc5befa10f18d9c",
+      "tipChangedFiles": [
+        "backend/migrations/0053_delivery_pin_digits.sql",
+        "staging/live-qa-20261214/README.md",
+        "staging/live-qa-20261214/asset-graph.js",
+        "staging/live-qa-20261214/order-prefs-browser.css",
+        "staging/live-qa-20261214/order-prefs-browser.js",
+        "staging/live-qa-20261214/order-prefs-wrapper.js",
+        "staging/live-qa-20261214/pin4-asset-pairs.json",
+        "staging/live-qa-20261214/pin4-overlay.js",
+        "staging/live-qa-20261214/pin4-worker-pairs.json"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-logos-transparentes-20261214",
+      "head": "cd1fd2464f04c9334de107e47e57a890cadefb0f",
+      "tipChangedFiles": [
+        "public/branding/v1.0.2/courier-logo.png",
+        "src/role-branding.css",
+        "staging/qa-transparent-logos-overlay.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-mapa-cliente-sin-pantalla-blanca-20261214",
+      "head": "7fb209c56d3d8e154db52fc1b6661cac8c131ca9",
+      "tipChangedFiles": [
+        "public/qa-storefront-map-20261214.css",
+        "public/qa-storefront-map-20261214.js",
+        "staging/qa-storefront-map-shell.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-mapa-y-aviso-reportes-20261214",
+      "head": "3710a2bacb8301d616edeed130031d36c5dc728b",
+      "tipChangedFiles": [
+        "src/live/AppFailureQueue.jsx",
+        "src/live/CommunicationHub.jsx",
+        "tests/app-report-copy.test.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-oferta-abierta-repartidores-20261214",
+      "head": "4f68f1ef7e1279aad56592181fdec3c7dd8f31a6",
+      "tipChangedFiles": [
+        "QA-COURIER-BROADCAST-RUNTIME.md",
+        "backend/src/onesignal-push.js",
+        "staging/qa-courier-broadcast-overlay.js",
+        "staging/qa-courier-broadcast.bundle.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-order-push-20261214",
+      "head": "92c639994e556f2230a9646762c320a6a070bcea",
+      "tipChangedFiles": [
+        "ANDROID-ORDER-PUSH-README.md",
+        "backend/src/onesignal-push.js",
+        "backend/src/qa-order-push.js",
+        "backend/tests/worker.test.js",
+        "mobile-push-android/app/build.gradle",
+        "mobile-push-android/app/src/main/java/hn/nexora/dvolada/mobile/PushApplication.java",
+        "scripts/package-android-order-push.mjs",
+        "staging/qa-android-order-push.mjs",
+        "tests/android-order-push-adapter.test.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-perfil-horarios-y-apks-20261214",
+      "head": "6c7f97e0e4029412fed70614ec7b118ebc5ac104",
+      "tipChangedFiles": [
+        "backend/src/onesignal-push.js",
+        "backend/src/qa-order-push.js",
+        "backend/src/qa-push-identity.js",
+        "backend/tests/worker.test.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-perfil-restaurante-cliente-20261214",
+      "head": "acbee8fdcf20a135fd8a699e4216648d9e161416",
+      "tipChangedFiles": [
+        "backend/src/index.js",
+        "backend/src/restaurant-operations.js",
+        "backend/tests/worker.test.js",
+        "src/RestaurantProfile.jsx",
+        "src/main.jsx",
+        "src/restaurant-profile.css",
+        "src/restaurant-public-profile.js",
+        "tests/customer-restaurant-profile.test.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-perfiles-avisos-horarios-20261214",
+      "head": "75e672ee5d41dac6ef6ab064aae259a2a7f065bd",
+      "tipChangedFiles": [
+        "staging/runtime-patches/20261214-polish/ACTIVE-QA.md",
+        "staging/runtime-patches/20261214-polish/profile-reputation.overlay.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-pin-movil-estable-20261214",
+      "head": "e3c61a85e823726c3633e4648e84d9fbd27e265a",
+      "tipChangedFiles": [
+        "public/qa-courier-pin-viewport.css",
+        "public/qa-courier-pin-viewport.js",
+        "staging/qa-pin-viewport.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-preferencias-avisos-cliente-20261214",
+      "head": "abb86b1c9a0109c714af5cfcd8d9ccf7053b2ac5",
+      "tipChangedFiles": [
+        "QA-CUSTOMER-ORDER-NOTIFICATIONS.md",
+        "backend/migrations/0050_customer_order_push_preferences.sql",
+        "backend/src/index.js",
+        "backend/src/onesignal-push.js",
+        "backend/src/order-push-preferences.js",
+        "backend/src/qa-order-push.js",
+        "backend/tests/customer-order-preferences.test.mjs",
+        "src/SoundPreferences.jsx",
+        "src/live/LiveApp.jsx",
+        "src/live/live-api.js",
+        "src/main.jsx",
+        "staging/qa-android-order-push.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-presupuesto-pedidos-20261214",
+      "head": "52dee105fa1569303e218b65c72eba5fc931ac54",
+      "tipChangedFiles": [
+        "QA-ORDER-BUDGET-LIVE-RECIPE.md",
+        "staging/qa-order-budget-overlay.iife.js",
+        "staging/qa-order-budget-overlay.src.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-push-iphone-repartidores-20261214",
+      "head": "1f4e227f9de930d3cfad0676a388609ec827529c",
+      "tipChangedFiles": [
+        "staging/qa-courier-web-push-overlay.iife.js",
+        "staging/qa-courier-web-push-overlay.src.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-recursos-permisos-20261215",
+      "head": "9f2d89f81ebfc16a3dee7accb6b1f6ec328d8d3c",
+      "tipChangedFiles": [
+        "QA-RECURSOS-PERMISOS-20261215.md",
+        "scripts/check-four-app-layout-browser.mjs",
+        "scripts/check-reinforce-browser.mjs",
+        "scripts/package-reinforce.mjs",
+        "src/live/LiveApp.jsx",
+        "staging/reinforce-runtime.mjs",
+        "staging/reinforce.css",
+        "staging/test-reinforce.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-repartidores-activacion-correo-20261214",
+      "head": "66313ba7ec3f41aab09317ee276b680e5c35bcc0",
+      "tipChangedFiles": [
+        "src/live/ControlReportBell.jsx"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-restaurante-checkout-20261214",
+      "head": "a52591219d9b817096eac219bd42fd1f4e5c5b64",
+      "tipChangedFiles": [
+        "staging/runtime-patches/20261214-layout-checkout/README.md",
+        "staging/runtime-patches/20261214-layout-checkout/customer-checkout-defaults.overlay.mjs",
+        "staging/runtime-patches/20261214-layout-checkout/restaurant-confirmed-profile.overlay.mjs",
+        "staging/runtime-patches/20261214-layout-checkout/restaurant-nav-last.overlay.mjs",
+        "staging/runtime-patches/20261214-layout-checkout/restaurant-viewport.overlay.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-resumen-ganancias-repartidor-20261214",
+      "head": "c06fb4e3c900635a9f865b49119822d8edec2748",
+      "tipChangedFiles": [
+        "backend/src/courier-workspace.js",
+        "backend/test/courier-earnings.test.js",
+        "src/live/CourierWorkspace.jsx"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-solicitudes-spot-control-20261214",
+      "head": "39ccd9feb29eaab0380abd4cdca6e54a103ef79c",
+      "tipChangedFiles": [
+        "QA-SPOT-INBOX.md",
+        "backend/migrations/0055_qa_spot_requests.sql",
+        "staging/qa-spot-inbox-client.js",
+        "staging/qa-spot-inbox-overlay.js",
+        "staging/test-qa-spot-inbox.cjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-ubicacion-cliente-vivo-20261214",
+      "head": "13c0b0c2b0bd85114d1fa19d5e573f2c6fcc9df8",
+      "tipChangedFiles": [
+        "staging/runtime-patches/20261214-buyer-live/0058_buyer_live.sql",
+        "staging/runtime-patches/20261214-buyer-live/README.md",
+        "staging/runtime-patches/20261214-buyer-live/browser-patch.mjs",
+        "staging/runtime-patches/20261214-buyer-live/buyer-backend.mjs",
+        "staging/runtime-patches/20261214-buyer-live/buyer-ui.mjs",
+        "staging/runtime-patches/20261214-buyer-live/install-qa.mjs"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-ubicacion-restaurante-20261214",
+      "head": "14b10b597290e3cd6812ef53115a695731283a97",
+      "tipChangedFiles": [
+        "src/live/RestaurantLocationPicker.jsx",
+        "src/live/RestaurantSettings.jsx",
+        "src/live/restaurant-location-map.css",
+        "src/live/restaurant-location-map.js",
+        "staging/qa-worker.mjs",
+        "tests/restaurant-location-map.test.js"
+      ]
+    },
+    {
+      "branch": "qa/dvolada-ux-control-20261214",
+      "head": "a22f53c2d8d9fd73d3d9cd07897d6aff7319a6b0",
+      "tipChangedFiles": [
+        "QA-FOUR-APP-OPERATIONS.md",
+        "QA-SPOT-INBOX.md",
+        "backend/migrations/0055_qa_spot_requests.sql",
+        "backend/src/commercial-control.js",
+        "backend/tests/worker.test.js",
+        "scripts/check-four-app-layout-browser.mjs",
+        "scripts/check-four-app-operations-browser.mjs",
+        "scripts/package-four-app-operations.mjs",
+        "staging/control-operations-ui.js",
+        "staging/four-app-polish.css",
+        "staging/qa-four-app-operations.mjs",
+        "staging/qa-spot-inbox-client.js",
+        "staging/qa-spot-inbox-overlay.js",
+        "staging/test-four-app-operations.mjs",
+        "staging/test-qa-spot-inbox.cjs"
+      ]
+    }
+  ],
+  "integration": "Preserve deployed QA runtime and all existing bindings. Apply attached Restaurant web and native patches on documented bases; add new restaurant asset service; never replace Customer/Courier/Control bundles. Runtime features are verified with deployed worker on temporary D1. Branch inventory does not claim every source branch has been merged.",
+  "zipSHA256": "8f7b545e5ace65f689b0cd04d0948258d065682e03564c8a8502c4c87531ca0f"
+}

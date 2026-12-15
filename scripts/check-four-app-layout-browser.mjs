@@ -1,3 +1,4 @@
+import {build} from 'esbuild';
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
@@ -5,7 +6,7 @@ import {promisify} from 'node:util';
 import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const curl=promisify(execFile),base='https://dvolada-qa.dvoladanexora.workers.dev',cache='/workspace/scratch/db940af148db/ux-public-assets';await mkdir(cache,{recursive:true});
-const css=await readFile('staging/four-app-polish.css','utf8'),script=await readFile('staging/control-operations-ui.js','utf8');
+const css=await readFile('staging/four-app-polish.css','utf8')+await readFile('staging/reinforce.css','utf8'),script=await readFile('staging/control-operations-ui.js','utf8')+(await build({entryPoints:['staging/reinforce-runtime.mjs'],format:'iife',bundle:true,write:false})).outputFiles[0].text;
 const assetCache=new Map();async function asset(url){
  if(!assetCache.has(url))assetCache.set(url,(async()=>{const file=cache+'/'+createHash('sha256').update(url).digest('hex');try{return await readFile(file)}catch{}
  const {stdout}=await curl('curl',['--compressed','--fail','--silent','--show-error','--max-time','45',url],{encoding:'buffer',maxBuffer:12*1024*1024});await writeFile(file,stdout);return stdout})());return assetCache.get(url);

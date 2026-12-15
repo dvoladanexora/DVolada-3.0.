@@ -346,8 +346,8 @@ export default function LiveApp({CustomerHome,audience}){
   const refresh=()=>refreshNativePush(()=>api.pushIdentity(pushOwner.split(':')[0]),pushOwner,()=>active&&pushOwnerRef.current===pushOwner).catch(error=>{
    if(error.status===401){disableNativePush().catch(()=>{});setPushEnabled(false);}
   });
-  refresh();const timer=setInterval(refresh,240000);
-  return()=>{active=false;clearInterval(timer)};
+  const stop=visiblePoll({task:refresh,delay:()=>240000});
+  return()=>{active=false;stop()};
  },[pushOwner,api]);
  const pushActions=!pushOwner?null:nativePushAvailable()?<>
   <Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>{pushEnabled?'Desactivar notificaciones':'Activar notificaciones de Android'}</Action>

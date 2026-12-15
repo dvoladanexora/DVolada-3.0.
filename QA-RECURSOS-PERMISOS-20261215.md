@@ -1,0 +1,16 @@
+# Pruebas: recursos, permisos y separación de controles
+
+Cambios aditivos sobre el Worker vigente; conservar Oficial y el servicio de interfaz nativa. No se cambia firma ni paquete ni se recompilan APK en este ajuste.
+
+- Lecturas API simultáneas idénticas comparten solo la petición en curso. No se cachean respuestas de usuario, pedidos, errores o saldos. Cabeceras/cuenta, URL, credenciales y caché separan las solicitudes. Las solicitudes abortables o Request quedan fuera de la agrupación; las mutaciones invalidan el grupo.
+- La renovación POST de identidad push (lectura autenticada, sin cambio de pedidos) espera al frente/conexión. Se agrupa por URL/cabeceras/cuerpo; un cambio de sesión invalida la renovación pendiente. No se difiere una operación comercial. Se mantiene el código fuente de React alineado con visiblePoll para la próxima compilación.
+- Las nuevas hojas y scripts usan URL versionada y caché pública; HTML y datos privados conservan sus reglas.
+- Tras auth/me correcto aparece una tarjeta de permisos. Se consulta estado nativo local, sin Cloudflare, usando un listener adicional (sin sustituir onmessage). Al recuperar foco se comprueba permiso, suscripción y registro. La tarjeta desaparece cuando están activos y reaparece después de detectar revocación; se puede posponer en la sesión.
+- La activación utiliza el control existente para conservar la identidad firmada y el gesto del usuario. Android bloqueado ofrece Ajustes. Un navegador sin soporte recibe instrucciones; en iPhone se indica instalación en pantalla de inicio. No se intenta saltar la decisión del sistema ni registrar cuentas anónimas.
+- Botones de pedidos: separación de 14px, altura mínima 48px, una columna en pantallas estrechas. Contornos de 22px; la tarjeta tiene un filtro de vidrio limitado a 8px, con fondo legible y reducción de movimiento. Sin superposición fija nueva; espacio inferior para navegación y área segura.
+
+Validación: `node --test staging/test-reinforce.mjs tests/request-budget.test.js tests/native-push.test.js tests/native-push-identity.test.js` (11 pruebas), `node scripts/check-reinforce-browser.mjs` y `CHROMIUM_PATH=/ruta/chromium node scripts/check-four-app-layout-browser.mjs` (32 combinaciones de cuatro interfaces, cuatro anchos y dos temas, APIs simuladas). El navegador específico del primer script es un entorno de prueba local, no un teléfono real.
+
+No se ha medido reducción porcentual de factura/cuota real; en el caso sintético, dos lecturas paralelas iguales producen una solicitud. No se dan por probadas recepción push, sonido, desbloqueo, restricciones de batería ni instalación iOS por pruebas de navegador. Para certificar cada dispositivo: instalar/iniciar sesión, activar permisos, comprobar suscripción del rol correcto, bloquear teléfono, producir un pedido/fallo real de Pruebas, recibir una sola notificación y abrir su destino. Repetir después de revocar/restaurar permisos, cerrar sesión y cambiar de cuenta. No enviar credenciales por chat.
+
+Empaquetar con `node scripts/package-reinforce.mjs worker-actual.mjs worker-nuevo.mjs`. Exigir SHA de origen vigente, preservar bindings y secretos, subir únicamente dvolada-qa. Un bundle de Vite completo sobrescribiría mejoras de otros trabajos y no corresponde a este cambio.

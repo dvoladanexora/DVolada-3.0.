@@ -60,11 +60,63 @@ public abstract class StandaloneActivity extends Activity {
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private boolean trusted(String url){if(url==null)return false;Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);}
  private boolean own(WebView v){return trusted(v.getUrl())||(v!=main&&"about:blank".equals(v.getUrl())&&main!=null&&trusted(main.getUrl()));}
+ private void configureRestaurantBars(){
+  final android.view.Window window=getWindow();
+  final boolean night=(getResources().getConfiguration().uiMode &
+    android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+  final int top=night?Color.rgb(14,23,37):Color.rgb(250,249,246);
+  final int bottom=Build.VERSION.SDK_INT>=26?Color.rgb(255,132,45):Color.rgb(130,49,0);
+  root.setBackgroundColor(top);
+  window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+  if(Build.VERSION.SDK_INT>=29){
+   window.setNavigationBarContrastEnforced(false);
+   window.setStatusBarContrastEnforced(false);
+  }
+  if(Build.VERSION.SDK_INT>=30){
+   window.setDecorFitsSystemWindows(false);
+   window.setStatusBarColor(Color.TRANSPARENT);
+   window.setNavigationBarColor(Color.TRANSPARENT);
+   final int status=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+   final int nav=android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+   window.getInsetsController().setSystemBarsAppearance(nav|(night?0:status),status|nav);
+   final android.graphics.drawable.ColorDrawable strip=new android.graphics.drawable.ColorDrawable(bottom);
+   root.getOverlay().add(strip);
+   final android.graphics.Insets[] bars={android.graphics.Insets.NONE};
+   Runnable paint=()->{
+    int w=root.getWidth(),h=root.getHeight();
+    android.graphics.Insets n=bars[0];
+    if(n.bottom>0)strip.setBounds(0,h-n.bottom,w,h);
+    else if(n.right>0)strip.setBounds(w-n.right,0,w,h);
+    else strip.setBounds(0,0,n.left,h);
+   };
+   root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->paint.run());
+   root.setOnApplyWindowInsetsListener((v,insets)->{
+    android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars() |
+      WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+    android.graphics.Insets bar=insets.getInsets(WindowInsets.Type.navigationBars());
+    v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+    bars[0]=bar;paint.run();
+    v.invalidate();
+    return WindowInsets.CONSUMED;
+   });
+  }else{
+   // Legacy decor owns safe areas and adjustResize. Do not add extra padding.
+   window.setStatusBarColor(top);
+   window.setNavigationBarColor(bottom);
+   View decor=window.getDecorView();
+   int flags=decor.getSystemUiVisibility();
+   flags=night?flags&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:flags|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+   if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+   decor.setSystemUiVisibility(flags);
+  }
+ }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(255,249,245));
-  root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){@Override public WindowInsets onApplyWindowInsets(View v,WindowInsets i){v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;}});
-  setContentView(root);main=web();root.addView(main,new FrameLayout.LayoutParams(-1,-1));
+  setContentView(root);
+  if(followsSystemChrome())configureRestaurantBars();
+  else root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){@Override public WindowInsets onApplyWindowInsets(View v,WindowInsets i){v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;}});
+  main=web();root.addView(main,new FrameLayout.LayoutParams(-1,-1));
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);root.addView(progress,new FrameLayout.LayoutParams(-1,dp(3),Gravity.TOP));
   lastUrl=startUrl();if(!trusted(lastUrl))throw new IllegalStateException("Invalid app endpoint");if(state==null||main.restoreState(state)==null)main.loadUrl(lastUrl);
  }

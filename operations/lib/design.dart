@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 SystemUiOverlayStyle dvoladaSystemStyle(ColorScheme colors) {
   final dark = colors.brightness == Brightness.dark;
@@ -84,8 +85,30 @@ ThemeData dvoladaTheme(Brightness brightness) {
   );
 }
 
+class ThemePreference {
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'dvolada.theme.v1';
+  static Future<ThemeMode> read() async {
+    try {
+      return switch (await _storage.read(key: _key)) {
+        'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system,
+      };
+    } catch (_) { return ThemeMode.system; }
+  }
+  static Future<void> write(ThemeMode mode) async {
+    try { await _storage.write(key: _key, value: mode.name); } catch (_) {}
+  }
+}
+
+bool keepNavigationVisible(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= 720 ||
+    MediaQuery.accessibleNavigationOf(context) ||
+    MediaQuery.viewInsetsOf(context).bottom > 0 ||
+    MediaQuery.textScalerOf(context).scale(14) > 18;
+
 Widget dvoladaSystemChrome(BuildContext context, Widget? child) =>
     AnnotatedRegion<SystemUiOverlayStyle>(
       value: dvoladaSystemStyle(Theme.of(context).colorScheme),
-      child: child ?? const SizedBox.shrink(),
+      child: ColoredBox(color: Theme.of(context).colorScheme.surface,
+        child: child ?? const SizedBox.shrink()),
     );

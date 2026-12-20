@@ -16,8 +16,8 @@ class NativePush extends ChangeNotifier {
   int epoch = 0;
   void update() {if (!disposed) notifyListeners();}
   void readStatus(Map<dynamic,dynamic>? status) {
-    allowed = status?['permission'] == true && status?['optedIn'] == true;
-    registered = allowed && status?['registered'] == true;
+    allowed = status?['permission'] == true && status?['requested'] == true;
+    registered = allowed && status?['optedIn'] == true && status?['registered'] == true;
   }
   Future<bool> claimPrompt() async {
     if (!api.signedIn || disposed) return false;
@@ -38,10 +38,16 @@ class NativePush extends ChangeNotifier {
         allowed=false;registered=false;
         return;
       }
+      final local = await channel.invokeMapMethod('status');
+      if (disposed || attempt != epoch || !api.signedIn || api.userId != owner) return;
+      readStatus(local);
+      if (local?['requested'] != true || local?['permission'] != true) return;
       final identity = await api.pushIdentity();
       if (disposed || attempt != epoch || !api.signedIn || api.userId != owner) return;
-      readStatus(await channel.invokeMapMethod('refresh', identity));
-    } catch (_) {allowed=false;registered=false;message='No se pudo verificar el servicio de avisos.';}
+      final status = await channel.invokeMapMethod('refresh', identity);
+      if (attempt != epoch || disposed) return;
+      readStatus(status);message=null;
+    } catch (_) {if(attempt==epoch){registered=false;message='No se pudo verificar el servicio de avisos.';}}
     finally {if(attempt == epoch){busy=false;update();}}
   }
   Future<void> enable() async {
@@ -51,12 +57,23 @@ class NativePush extends ChangeNotifier {
     try {
       final identity=await api.pushIdentity();
       if(disposed || attempt!=epoch || !api.signedIn || api.userId!=owner)return;
-      readStatus(await channel.invokeMapMethod('enable',identity));
-      if(attempt!=epoch)return;
+      final status=await channel.invokeMapMethod('enable',identity);
+      if(attempt!=epoch||disposed||!api.signedIn||api.userId!=owner)return;
+      readStatus(status);
       if(allowed){await vault.write(key:ownerKey,value:owner);lastRefresh=DateTime.now();}
       else {await vault.delete(key:ownerKey);message='Permiso no concedido. Podés activarlo en ajustes de Android.';}
     } catch (_) {message='No se pudo activar. Intentá desde Notificaciones cuando tengas conexión.';}
     finally {if(attempt==epoch){busy=false;update();}}
+  }
+  Future<void> inspect() async {
+    if(busy||disposed||!api.signedIn)return;
+    final attempt=epoch,owner=api.userId;
+    try {
+      if(await vault.read(key:ownerKey)!=owner)return;
+      final local=await channel.invokeMapMethod('status');
+      if(attempt!=epoch||disposed||api.userId!=owner)return;
+      readStatus(local);update();
+    } catch (_) {}
   }
   Future<void> disable() async {
     epoch++;busy=true;lastRefresh=null;allowed=false;registered=false;message=null;update();
@@ -70,7 +87,9 @@ class NativePush extends ChangeNotifier {
   @override void dispose(){disposed=true;epoch++;super.dispose();}
 }
 
-Future<void> showPushSettings(BuildContext context, NativePush push) => showDialog<void>(
+Future<void> showPushSettings(BuildContext context, NativePush push) {
+  push.inspect();
+  return showDialog<void>(
   context:context,
   builder:(ctx)=>ListenableBuilder(listenable:push,builder:(_,__)=>AlertDialog(
     title:const Text('Notificaciones'),
@@ -82,7 +101,9 @@ Future<void> showPushSettings(BuildContext context, NativePush push) => showDial
     actions:[
       TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cerrar')),
       if(push.allowed)TextButton(onPressed:push.busy?null:push.disable,child:const Text('Desactivar')),
-      if(!push.allowed || !push.registered)FilledButton(onPressed:push.busy?null:push.enable,child:const Text('Activar')),
+      if(!push.allowed)FilledButton(onPressed:push.busy?null:push.enable,child:const Text('Activar')),
+      if(push.allowed&&!push.registered)FilledButton(onPressed:push.busy?null:push.inspect,child:const Text('Comprobar registro')),
     ],
   )),
 );
+}

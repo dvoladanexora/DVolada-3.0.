@@ -15,10 +15,15 @@ public final class MainActivity extends FlutterActivity {
  private SharedPreferences settings(){return getSharedPreferences("dvolada_push_v1",MODE_PRIVATE);}
  private Map<String,Object> state(){
   Map<String,Object> out=new HashMap<>();
-  out.put("permission",OneSignal.getNotifications().getPermission());
-  out.put("optedIn",OneSignal.getUser().getPushSubscription().getOptedIn());
+  boolean permission=OneSignal.getNotifications().getPermission();
+  boolean optedIn=OneSignal.getUser().getPushSubscription().getOptedIn();
+  String alias=settings().getString("alias","");
+  boolean requested=!alias.isEmpty();
   String id=OneSignal.getUser().getPushSubscription().getId();
-  out.put("registered",id!=null&&!id.isEmpty());
+  out.put("permission",permission);
+  out.put("optedIn",optedIn);
+  out.put("requested",requested);
+  out.put("registered",requested&&permission&&optedIn&&id!=null&&!id.isEmpty()&&alias.equals(OneSignal.getUser().getExternalId()));
   return out;
  }
  @Override public void configureFlutterEngine(@NonNull FlutterEngine engine){

@@ -16,16 +16,16 @@ void main(){
   late FakeApi api;
   late NativePush push;
   late List<String> calls;
-  bool seen=false;
+  bool seen=false, registered=true;
   setUp((){
     FlutterSecureStorage.setMockInitialValues({});
     api=FakeApi()..userId='test-user';
     push=NativePush(api);
-    calls=[];seen=false;
+    calls=[];seen=false;registered=true;
     messenger.setMockMethodCallHandler(NativePush.channel,(call)async{
       calls.add(call.method);
       if(call.method=='claimPrompt'){final first=!seen;seen=true;return first;}
-      return {'permission':true,'optedIn':true,'registered':true};
+      return {'permission':true,'requested':true,'optedIn':registered,'registered':registered};
     });
   });
   tearDown(()=>push.dispose());
@@ -42,6 +42,18 @@ void main(){
     await push.refresh();
     expect(api.identities,0);
     expect(calls,['disable']);
+  });
+  test('delayed subscription registration does not discard permission or request another identity',()async{
+    registered=false;
+    await push.enable();
+    expect(push.allowed,true);
+    expect(push.registered,false);
+    expect(await NativePush.vault.read(key:NativePush.ownerKey),'test-user');
+    registered=true;
+    await push.inspect();
+    expect(push.registered,true);
+    expect(api.identities,1);
+    expect(calls,['enable','status']);
   });
   test('explicit consent followed by resume has no duplicate identity request',()async{
     await push.enable();

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'core/design.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -11,7 +13,11 @@ import 'account/account_page.dart';
 import 'orders/orders_page.dart';
 import 'shop/shop_page.dart';
 
-void main() => runApp(const DvoladaApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  runApp(const DvoladaApp());
+}
 
 class DvoladaApp extends StatefulWidget {
   const DvoladaApp({super.key});
@@ -21,6 +27,19 @@ class DvoladaApp extends StatefulWidget {
 
 class _DvoladaAppState extends State<DvoladaApp> {
   ThemeMode mode = ThemeMode.system;
+  bool themeChosen = false;
+  @override
+  void initState() {
+    super.initState();
+    ThemePreference.read().then((saved) {
+      if (mounted && !themeChosen) setState(() => mode = saved);
+    });
+  }
+  void chooseTheme(ThemeMode value) {
+    themeChosen = true;
+    setState(() => mode = value);
+    unawaited(ThemePreference.write(value));
+  }
 
   @override
   Widget build(BuildContext c) => MaterialApp(
@@ -40,7 +59,7 @@ class _DvoladaAppState extends State<DvoladaApp> {
             (mode == ThemeMode.system &&
                 View.of(c).platformDispatcher.platformBrightness ==
                     Brightness.dark);
-        setState(() => mode = dark ? ThemeMode.light : ThemeMode.dark);
+        chooseTheme(dark ? ThemeMode.light : ThemeMode.dark);
       },
     ),
   );
@@ -60,7 +79,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0;
   bool navigationVisible = true;
   bool onUserScroll(UserScrollNotification notification) {
-    if (notification.metrics.axis != Axis.vertical ||
+    if (tab == 3 || keepNavigationVisible(context) || notification.depth != 0 || notification.metrics.axis != Axis.vertical ||
         notification.direction == ScrollDirection.idle) return false;
     final show = notification.direction == ScrollDirection.forward ||
         notification.metrics.maxScrollExtent <= 0 ||
@@ -81,6 +100,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> restore() async {
     try {
+      warning = null;
       if (await api.restore()) { await setupPush(); } else { await push.disable(); }
     } on ApiException catch (e) {
       warning = e.friendly;
@@ -94,8 +114,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> setupPush() async {
     if (!mounted || !api.signedIn) return;
     final show = await push.claimPrompt();
-    if (mounted && api.signedIn && show) setState(() => showPushPrompt = true);
     await push.refresh();
+    if (mounted && api.signedIn && show && !push.allowed) setState(() => showPushPrompt = true);
   }
 
   @override
@@ -117,7 +137,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context,
       MaterialPageRoute(builder: (_) => AccessPage(api: api)),
     );
-    if (ok == true && mounted) { setState(() {}); setupPush(); }
+    if (ok == true && mounted) { setState(() { warning = null; }); setupPush(); }
     return api.signedIn;
   }
 
@@ -214,8 +234,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       content: Text(warning!),
                       actions: [
                         TextButton(
-                          onPressed: () => setState(() => warning = null),
-                          child: const Text('Cerrar'),
+                          onPressed: () { if (!booting) {setState(() { booting = true; warning = null; }); unawaited(restore());} },
+                          child: const Text('Reintentar'),
                         ),
                       ],
                     ),
@@ -306,9 +326,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       bottomNavigationBar: AnimatedSize(
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
         alignment: Alignment.bottomCenter,
-        child: navigationVisible || MediaQuery.accessibleNavigationOf(context)
+        child: navigationVisible || tab == 3 || keepNavigationVisible(context)
           ? NavigationBar(
         selectedIndex: tab,
+        labelBehavior: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(14) > 18 ? NavigationDestinationLabelBehavior.onlyShowSelected : NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (v) => setState(() { tab = v; navigationVisible = true; }),
         destinations: const [
           NavigationDestination(

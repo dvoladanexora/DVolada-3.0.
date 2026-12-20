@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'design.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -7,7 +8,11 @@ import 'api.dart';
 import 'push.dart';
 
 const title=restaurant?'Restaurantes':admin?'Control':'Repartidores';
-void main() => runApp(const OperationsApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  runApp(const OperationsApp());
+}
 class OperationsApp extends StatefulWidget {
   const OperationsApp({super.key});
   @override
@@ -15,6 +20,19 @@ class OperationsApp extends StatefulWidget {
 }
 class _OperationsAppState extends State<OperationsApp> {
   ThemeMode mode = ThemeMode.system;
+  bool themeChosen = false;
+  @override
+  void initState() {
+    super.initState();
+    ThemePreference.read().then((saved) {
+      if (mounted && !themeChosen) setState(() => mode = saved);
+    });
+  }
+  void chooseTheme(ThemeMode value) {
+    themeChosen = true;
+    setState(() => mode = value);
+    unawaited(ThemePreference.write(value));
+  }
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -30,7 +48,7 @@ class _OperationsAppState extends State<OperationsApp> {
       final dark = mode == ThemeMode.dark ||
         (mode == ThemeMode.system &&
          View.of(context).platformDispatcher.platformBrightness == Brightness.dark);
-      setState(() => mode = dark ? ThemeMode.light : ThemeMode.dark);
+      chooseTheme(dark ? ThemeMode.light : ThemeMode.dark);
     }),
   );
 }
@@ -43,12 +61,15 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
  final api=ApiClient(),mail=TextEditingController(),secret=TextEditingController();
  late final push=NativePush(api);
  Timer? poll;
+ Future<void>? pollFlight;
+ DateTime? lastAttempt;
+ bool pollFailed=false;
  bool foreground=true;
  DateTime? fetchedAt;
  bool busy=false,boot=true; String? error; Json data={},caps={};int page=0;
  bool navigationVisible=true;
  bool onUserScroll(UserScrollNotification notification) {
-   if(notification.metrics.axis != Axis.vertical || notification.direction == ScrollDirection.idle) return false;
+   if( keepNavigationVisible(context) || notification.depth != 0 || notification.metrics.axis != Axis.vertical || notification.direction == ScrollDirection.idle) return false;
    final show = notification.direction == ScrollDirection.forward || notification.metrics.maxScrollExtent <= 0 || notification.metrics.pixels <= notification.metrics.minScrollExtent;
    if(mounted && show != navigationVisible) setState(() => navigationVisible = show);
    return false;
@@ -59,23 +80,47 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
   poll?.cancel();
   if(foreground&&api.signedIn){
    unawaited(push.refresh());
-   if(fetchedAt==null||DateTime.now().difference(fetchedAt!)>const Duration(seconds:15)){if(!busy)run(()=>fetch(background:true));}
+   final previous=lastAttempt??fetchedAt;
+   if(previous==null||DateTime.now().difference(previous)>=pollInterval()) { unawaited(backgroundPoll()); }
    else schedulePoll();
   }
  }
+ bool get shouldPoll => mounted&&foreground&&api.signedIn&&!busy&&(admin||(restaurant?page!=2:page!=1));
+ Duration pollInterval(){
+  final active=jsonRows(data['orders']).isNotEmpty||jsonRows(data['available']).isNotEmpty||(!restaurant&&jsonObject(data['profile'])['available']==1)||restaurant&&caps['onlineState']=='open';
+  return Duration(seconds:error!=null||pollFailed?60:admin?45:active?15:60);
+ }
  void schedulePoll(){
   poll?.cancel();
-  if(!mounted||!foreground||!api.signedIn||busy||(!admin&&(restaurant?page==2:page==1)))return;
-  final active=jsonRows(data['orders']).isNotEmpty||jsonRows(data['available']).isNotEmpty||(!restaurant&&jsonObject(data['profile'])['available']==1)||restaurant&&caps['onlineState']=='open';
-  final seconds=error!=null?60:admin?45:active?15:60;
-  poll=Timer(Duration(seconds:seconds),(){if(mounted&&foreground&&api.signedIn&&!busy)run(()=>fetch(background:true));});
+  if(!shouldPoll||pollFlight!=null)return;
+  poll=Timer(pollInterval(),(){unawaited(backgroundPoll());});
+ }
+ Future<void> backgroundPoll() async {
+  if(!shouldPoll||pollFlight!=null)return;
+  lastAttempt=DateTime.now();
+  final owner=api.userId,view=page;
+  final flight=fetch(background:true);
+  pollFlight=flight;
+  bool expired=false;
+  try {
+   await flight;pollFailed=false;
+   if(mounted&&!busy)setState((){});
+  } on ApiException catch(e){
+   pollFailed=true;expired=e.status==401;
+  } catch(_){pollFailed=true;}
+  finally {
+   pollFlight=null;
+   if(expired&&mounted&&!busy&&api.userId==owner&&page==view){
+    await run(()async{await push.disable();try{await api.signOut();}catch(_){}data={};caps={};page=0;navigationVisible=true;error='La sesión venció. Ingresá de nuevo.';});
+   } else {schedulePoll();}
+  }
  }
  @override void dispose(){WidgetsBinding.instance.removeObserver(this);poll?.cancel();push.dispose();mail.dispose();secret.dispose();super.dispose();}
  Future<void> run(Future<void> Function() action)async{
   if(busy||!mounted)return;
   poll?.cancel();
   setState((){busy=true;error=null;});
-  try{await action();}on ApiException catch(e){
+  try{final pending=pollFlight;if(pending!=null){try{await pending;}catch(_){}}if(mounted)await action();}on ApiException catch(e){
    if(e.status==401&&api.signedIn){await push.disable();try{await api.signOut();}catch(_){}data={};caps={};}
    error=e.status==409?'El pedido cambió. Actualizá la lista.':e.status==403?'Tu cuenta no tiene acceso a esta función.':e.code=='INVALID_PIN'?'PIN incorrecto. Verificá con el cliente.':e.friendly;
   }catch(_){error='No pudimos completar la operación. Revisá tu conexión y actualizá.';}
@@ -84,8 +129,14 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
  Future<void> fetch({bool background=false})async{
   const root='/api/v1/';
   final path=admin?'admin/overview':restaurant?['restaurant/orders?view=active','restaurant/orders?view=kitchen','restaurant/products'][page]:['courier/orders','courier/history'][page];
+  final owner=api.userId,view=page;
   final next=await api.get(root+path);
-  if(restaurant&&(!background||caps.isEmpty))caps=await api.get('${root}restaurant/capabilities');
+  if(background&&(!mounted||busy||!foreground||owner!=api.userId||view!=page))return;
+  if(restaurant&&(!background||caps.isEmpty)) {
+   final nextCaps=await api.get('${root}restaurant/capabilities');
+   if(background&&(!mounted||busy||!foreground||owner!=api.userId||view!=page))return;
+   caps=nextCaps;
+  }
   data=next;fetchedAt=DateTime.now();
  }
  void login()=>run(()async{
@@ -190,9 +241,9 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
  body:NotificationListener<UserScrollNotification>(onNotification:onUserScroll,child:SafeArea(child:Center(child:ConstrainedBox(constraints:BoxConstraints(maxWidth:signed?(admin?1120:900):480),child:RefreshIndicator(onRefresh:()=>run(signed?fetch:()async{if(await api.restore())await fetch();}),child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(18),children:[
  if(busy)const LinearProgressIndicator(),
  if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
- if(!boot&&!signed)...[const SizedBox(height:30),Image.asset('assets/dvolada.png',height:118),heading('Ingresar a $title'),if(admin)const Text('Usá el código temporal generado en Control con tu cuenta autorizada.')else TextField(controller:mail,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:14),TextField(controller:secret,obscureText:true,autocorrect:false,enableSuggestions:false,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:admin?'Código temporal':'Contraseña')),const SizedBox(height:18),FilledButton(onPressed:busy?null:login,child:const Text('Ingresar')),const SizedBox(height:18),const Text('Dvolada · Piloto de Pruebas',textAlign:TextAlign.center)],
+ if(!boot&&!signed)...[const SizedBox(height:30),Image.asset('assets/dvolada.png',height:118),heading('Ingresar a $title'),if(admin)const Text('Usá el código temporal generado en Control con tu cuenta autorizada.')else TextField(controller:mail,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:14),TextField(controller:secret,obscureText:true,autocorrect:false,enableSuggestions:false,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:admin?'Código temporal':'Contraseña')),const SizedBox(height:18),if(error!=null)OutlinedButton(onPressed:busy?null:()=>run(()async{if(await api.restore()){await fetch();unawaited(push.refresh());}}),child:const Text('Reintentar sesión guardada')),FilledButton(onPressed:busy?null:login,child:const Text('Ingresar')),const SizedBox(height:18),const Text('Dvolada · Piloto de Pruebas',textAlign:TextAlign.center)],
  if(signed)...panel()
  ])))))),
- bottomNavigationBar:!signed||admin?null:AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),alignment:Alignment.bottomCenter,child:navigationVisible||MediaQuery.accessibleNavigationOf(context)?NavigationBar(selectedIndex:page,onDestinationSelected:(i){if(!busy){page=i;navigationVisible=true;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),if(restaurant)const NavigationDestination(icon:Icon(Icons.menu_book),label:'Menú')]):const SizedBox.shrink()));
+ bottomNavigationBar:!signed||admin?null:AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),alignment:Alignment.bottomCenter,child:navigationVisible||keepNavigationVisible(context)?NavigationBar(selectedIndex:page,labelBehavior:MediaQuery.sizeOf(context).width<360||MediaQuery.textScalerOf(context).scale(14)>18?NavigationDestinationLabelBehavior.onlyShowSelected:NavigationDestinationLabelBehavior.alwaysShow,onDestinationSelected:(i){if(!busy){page=i;navigationVisible=true;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),if(restaurant)const NavigationDestination(icon:Icon(Icons.menu_book),label:'Menú')]):const SizedBox.shrink()));
  }
 }

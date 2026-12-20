@@ -28,6 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Sign clean-install pilots with an isolated temporary test certificate
         shell: bash
         env:
@@ -60,14 +61,14 @@ jobs:
               control) ID="hn.nexora.dvolada.control.nativepilot"; LABEL="Control";;
             esac
             test -f "incoming/$role.apk"
-            "$TOOLS/aapt" dump badging "incoming/$role.apk" | head -1 > "$RUNNER_TEMP/id.txt"
+            "$TOOLS/aapt" dump badging "incoming/$role.apk" > "$RUNNER_TEMP/id.txt"
             grep -F "package: name='$ID'" "$RUNNER_TEMP/id.txt"
             grep -F "versionCode='12'" "$RUNNER_TEMP/id.txt"
             grep -F "versionName='1.0.11'" "$RUNNER_TEMP/id.txt"
-            "$TOOLS/zipalign" -f -p 4 "incoming/$role.apk" "$RUNNER_TEMP/$role-aligned.apk"
+            "$TOOLS/zipalign" -f -P 16 4 "incoming/$role.apk" "$RUNNER_TEMP/$role-aligned.apk"
             "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias pilot --ks-pass env:PASS --key-pass env:PASS --out "output/Dvolada-$LABEL-1.0.11-Piloto-arm64.apk" "$RUNNER_TEMP/$role-aligned.apk"
             "$TOOLS/apksigner" verify --verbose --print-certs "output/Dvolada-$LABEL-1.0.11-Piloto-arm64.apk"
-            "$TOOLS/zipalign" -c -p 4 "output/Dvolada-$LABEL-1.0.11-Piloto-arm64.apk"
+            "$TOOLS/zipalign" -c -P 16 4 "output/Dvolada-$LABEL-1.0.11-Piloto-arm64.apk"
           done
           printf '%s\n' "QA only; no official package IDs; $KIND." "Native feature parity and physical push delivery are not certified." > output/README.txt
           (cd output && sha256sum *.apk > SHA256.txt)

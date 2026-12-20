@@ -1,0 +1,44 @@
+name: Native operations QA
+on:
+  push:
+    branches: [qa/native-android-20261219]
+    paths: ['operations/**', '.github/workflows/native-operations.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [restaurant, courier, control]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: operations
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - run: |
+          flutter create --no-pub --platforms=android --project-name=dvolada_cliente --org=hn.nexora.dvolada /tmp/dvstage
+          cp -r /tmp/dvstage/android .
+          python3 prepare.py ${{ matrix.role }}
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 --dart-define=ROLE=${{ matrix.role }}
+          mkdir output
+          cp "$(find build/app/outputs/apk/release -name '*.apk' | head -1)" output/${{ matrix.role }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flutter-${{ matrix.role }}
+          path: operations/output
+          retention-days: 1

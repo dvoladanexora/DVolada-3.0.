@@ -14,7 +14,7 @@
     }
     // This WebView has no verified app/domain association. Preserve password forms.
     for (const el of document.querySelectorAll('button,summary')) {
-      if (!/^(Entrar con huella o Face ID|Seguridad · Huella o Face ID|Activar huella o Face ID|Reemplazar llave)$/i.test(el.textContent.trim())) continue;
+      if (!/^((?:Entrar|Ingresar) con huella o Face ID|Seguridad · Huella o Face ID|Activar huella o Face ID|Reemplazar llave)$/i.test(el.textContent.trim())) continue;
       const target = el.closest('details') || el;
       target.hidden = true;
       target.style.setProperty('display','none','important');

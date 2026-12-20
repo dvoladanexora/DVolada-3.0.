@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        role: [restaurant, courier, control]
+        role: [courier]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
@@ -30,10 +30,12 @@ jobs:
           channel: stable
           cache: true
       - run: |
+          bash ../mirror.sh
           flutter create --no-pub --platforms=android --project-name=dvolada_cliente --org=hn.nexora.dvolada /tmp/dvstage
           cp -r /tmp/dvstage/android .
           python3 prepare.py ${{ matrix.role }}
           flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter build apk --release --target-platform android-arm64 --dart-define=ROLE=${{ matrix.role }}
           mkdir output
           cp "$(find build/app/outputs/apk/release -name '*.apk' | head -1)" output/${{ matrix.role }}.apk

@@ -1,4 +1,4 @@
-"""Release gate: accept only the four production-signed QA APKs that upgrade 1.0.8."""
+"""Validate Dvolada QA 1.0.9 with the new Nexora test certificate. Clean installation required after 1.0.8."""
 import hashlib, json, os, re, subprocess, sys
 from pathlib import Path
 
@@ -8,7 +8,7 @@ PACKAGES = {
     "hn.nexora.dvolada.repartidores.pruebas": "Repartidores",
     "hn.nexora.dvoladacontrol": "Control",
 }
-CERT = "f882972a4fc3884f0096f3b3b68657778a9267274455fe627efdb906c2ee2add"
+CERT = "39f489eac6d8116b4e72d9ef3f6821494f9c8869c4c297c0106787e9ea6f178e"
 tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
 source = Path(sys.argv[1])
 out = Path(sys.argv[2])
@@ -25,7 +25,7 @@ for apk in sorted(source.rglob("*.apk")):
         raise SystemExit(f"Wrong or duplicate package/version: {apk.name}")
     certs = re.findall(r"certificate SHA-256 digest: ([a-fA-F0-9]+)", run("apksigner", "verify", "--verbose", "--print-certs", apk))
     if [x.lower() for x in certs] != [CERT]:
-        raise SystemExit(f"Signing certificate differs from 1.0.8: {package}")
+        raise SystemExit(f"Unexpected QA signing certificate: {package}")
     run("zipalign", "-c", "-P", "16", "4", apk)
     validated[package] = apk
 if set(validated) != set(PACKAGES):

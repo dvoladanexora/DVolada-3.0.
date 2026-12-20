@@ -8,7 +8,7 @@ test('live build is public and no longer requires Firebase',()=>{
  assert.match(main,/IS_LIVE_BUILD\?<App connected\/>/);
  assert.match(main,/connected\?\[\]:stored\('dv_places',initialPlaces\)/);
  assert.match(main,/await liveApi\.restaurants\(\)/);
- assert.match(main,/await liveApi\.products\(r.id\)/);
+ assert.match(main,/await menuCache\.get\(r\.id,\(\)=>liveApi\.products\(r\.id\)\)/);
  assert.match(main,/function placeOrder\(\)\{if\(connected\)return false/);
  assert.match(main,/writeLiveCart\(cartOwner/);
  assert.doesNotMatch(publicView,/firebase|signInWithEmailAndPassword|createUserWithEmailAndPassword/i);

@@ -87,6 +87,8 @@ class ApiClient {
     }
   }
 
+  Future<Json> pushIdentity() => post('/api/v1/push/identity', body: {'nativeRole': 'customer'});
+
   Future<Json> get(String path, {String? idempotencyKey}) =>
       _send('GET', path, idempotencyKey: idempotencyKey);
   Future<Json> post(String path, {Json? body, String? idempotencyKey}) =>
@@ -113,6 +115,9 @@ class ApiClient {
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
       req.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
       if (method != 'GET') req.headers.set('Origin', qa);
+      if (uri.path == '/api/v1/push/identity') {
+        req.headers.set(HttpHeaders.userAgentHeader, 'DvoladaFlutter/1.0.11 DvoladaAndroid/1.0.5');
+      }
       if (auth && _token != null) {
         req.headers.set(HttpHeaders.cookieHeader, '$cookieName=$_token');
         if (userId.isNotEmpty) req.headers.set('X-Client-Account', userId);

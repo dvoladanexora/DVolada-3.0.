@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'design.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
+import 'push.dart';
 
 const title=restaurant?'Restaurantes':admin?'Control':'Repartidores';
 void main() => runApp(const OperationsApp());
@@ -37,8 +39,12 @@ class Desk extends StatefulWidget{
  const Desk({super.key, required this.switchTheme});
  @override State<Desk> createState()=>_Desk();
 }
-class _Desk extends State<Desk>{
+class _Desk extends State<Desk> with WidgetsBindingObserver {
  final api=ApiClient(),mail=TextEditingController(),secret=TextEditingController();
+ late final push=NativePush(api);
+ Timer? poll;
+ bool foreground=true;
+ DateTime? fetchedAt;
  bool busy=false,boot=true; String? error; Json data={},caps={};int page=0;
  bool navigationVisible=true;
  bool onUserScroll(UserScrollNotification notification) {
@@ -47,28 +53,46 @@ class _Desk extends State<Desk>{
    if(mounted && show != navigationVisible) setState(() => navigationVisible = show);
    return false;
  }
- @override void initState(){super.initState();run(()async{if(await api.restore())await fetch();});}
- @override void dispose(){mail.dispose();secret.dispose();super.dispose();}
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);run(()async{if(await api.restore()){await fetch();unawaited(push.refresh());}else{await push.disable();}});}
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  foreground=state==AppLifecycleState.resumed;
+  poll?.cancel();
+  if(foreground&&api.signedIn){
+   unawaited(push.refresh());
+   if(fetchedAt==null||DateTime.now().difference(fetchedAt!)>const Duration(seconds:15)){if(!busy)run(()=>fetch(background:true));}
+   else schedulePoll();
+  }
+ }
+ void schedulePoll(){
+  poll?.cancel();
+  if(!mounted||!foreground||!api.signedIn||busy||(!admin&&(restaurant?page==2:page==1)))return;
+  final active=jsonRows(data['orders']).isNotEmpty||jsonRows(data['available']).isNotEmpty||(!restaurant&&jsonObject(data['profile'])['available']==1)||restaurant&&caps['onlineState']=='open';
+  final seconds=error!=null?60:admin?45:active?15:60;
+  poll=Timer(Duration(seconds:seconds),(){if(mounted&&foreground&&api.signedIn&&!busy)run(()=>fetch(background:true));});
+ }
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);poll?.cancel();push.dispose();mail.dispose();secret.dispose();super.dispose();}
  Future<void> run(Future<void> Function() action)async{
-  if(busy)return;
+  if(busy||!mounted)return;
+  poll?.cancel();
   setState((){busy=true;error=null;});
   try{await action();}on ApiException catch(e){
-   if(e.status==401&&api.signedIn){try{await api.signOut();}catch(_){}data={};caps={};}
+   if(e.status==401&&api.signedIn){await push.disable();try{await api.signOut();}catch(_){}data={};caps={};}
    error=e.status==409?'El pedido cambió. Actualizá la lista.':e.status==403?'Tu cuenta no tiene acceso a esta función.':e.code=='INVALID_PIN'?'PIN incorrecto. Verificá con el cliente.':e.friendly;
   }catch(_){error='No pudimos completar la operación. Revisá tu conexión y actualizá.';}
-  finally{if(mounted)setState((){busy=false;boot=false;});}
+  finally{if(mounted){setState((){busy=false;boot=false;});schedulePoll();}}
  }
- Future<void> fetch()async{
+ Future<void> fetch({bool background=false})async{
   const root='/api/v1/';
   final path=admin?'admin/overview':restaurant?['restaurant/orders?view=active','restaurant/orders?view=kitchen','restaurant/products'][page]:['courier/orders','courier/history'][page];
   final next=await api.get(root+path);
-  if(restaurant)caps=await api.get('${root}restaurant/capabilities');
-  data=next;
+  if(restaurant&&(!background||caps.isEmpty))caps=await api.get('${root}restaurant/capabilities');
+  data=next;fetchedAt=DateTime.now();
  }
  void login()=>run(()async{
   final value=secret.text;secret.clear();
   await api.password('login',admin?{'code':value.trim()}:{'email':mail.text.trim(),'password':value});
   await fetch();
+  unawaited(push.refresh());
  });
  Future<void> change(String name,String path,Json body,{bool post=false,bool pin=false})async{
   String code='';
@@ -162,7 +186,7 @@ class _Desk extends State<Desk>{
  }
  @override Widget build(BuildContext context){
  final signed=api.signedIn;
- return Scaffold(appBar:AppBar(title:const Text('Dvolada $title'),actions:[IconButton(tooltip:'Cambiar tema',onPressed:widget.switchTheme,icon:Icon(Theme.of(context).brightness==Brightness.dark?Icons.light_mode_outlined:Icons.dark_mode_outlined)),if(signed)...[IconButton(tooltip:'Actualizar',onPressed:busy?null:()=>run(fetch),icon:const Icon(Icons.refresh)),IconButton(tooltip:'Cerrar sesión',onPressed:busy?null:()=>run(()async{data={};caps={};page=0;navigationVisible=true;await api.signOut();}),icon:const Icon(Icons.logout))]]),
+ return Scaffold(appBar:AppBar(title:const Text('Dvolada $title'),actions:[IconButton(tooltip:'Cambiar tema',onPressed:widget.switchTheme,icon:Icon(Theme.of(context).brightness==Brightness.dark?Icons.light_mode_outlined:Icons.dark_mode_outlined)),if(signed)...[IconButton(tooltip:'Notificaciones',onPressed:()=>showPushSettings(context,push),icon:const Icon(Icons.notifications_outlined)),IconButton(tooltip:'Actualizar',onPressed:busy?null:()=>run(fetch),icon:const Icon(Icons.refresh)),IconButton(tooltip:'Cerrar sesión',onPressed:busy?null:()=>run(()async{data={};caps={};page=0;navigationVisible=true;await push.disable();await api.signOut();}),icon:const Icon(Icons.logout))]]),
  body:NotificationListener<UserScrollNotification>(onNotification:onUserScroll,child:SafeArea(child:Center(child:ConstrainedBox(constraints:BoxConstraints(maxWidth:signed?(admin?1120:900):480),child:RefreshIndicator(onRefresh:()=>run(signed?fetch:()async{if(await api.restore())await fetch();}),child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(18),children:[
  if(busy)const LinearProgressIndicator(),
  if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),

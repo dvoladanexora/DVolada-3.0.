@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/access_page.dart';
 import 'core/api.dart';
+import 'core/push.dart';
 import 'core/spot_page.dart';
 import 'account/account_page.dart';
 import 'orders/orders_page.dart';
@@ -52,8 +53,10 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final api = ApiClient(), cart = ShopState();
+  late final push = NativePush(api);
+  bool showPushPrompt = false;
   int tab = 0;
   bool navigationVisible = true;
   bool onUserScroll(UserScrollNotification notification) {
@@ -72,12 +75,13 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     restore();
   }
 
   Future<void> restore() async {
     try {
-      await api.restore();
+      if (await api.restore()) { await setupPush(); } else { await push.disable(); }
     } on ApiException catch (e) {
       warning = e.friendly;
     } catch (_) {
@@ -87,8 +91,22 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> setupPush() async {
+    if (!mounted || !api.signedIn) return;
+    final show = await push.claimPrompt();
+    if (mounted && api.signedIn && show) setState(() => showPushPrompt = true);
+    await push.refresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && api.signedIn) push.refresh();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    push.dispose();
     cart.dispose();
     super.dispose();
   }
@@ -99,7 +117,7 @@ class _HomePageState extends State<HomePage> {
       context,
       MaterialPageRoute(builder: (_) => AccessPage(api: api)),
     );
-    if (ok == true && mounted) setState(() {});
+    if (ok == true && mounted) { setState(() {}); setupPush(); }
     return api.signedIn;
   }
 
@@ -122,11 +140,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> logout() async {
+    await push.disable();
     try {
       await api.signOut();
     } catch (_) {}
     cart.clear();
-    if (mounted) setState(() { tab = 0; navigationVisible = true; });
+    if (mounted) setState(() { tab = 0; navigationVisible = true; showPushPrompt = false; });
   }
 
   Future<void> openCart() async {
@@ -200,6 +219,14 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
+                  if (tab == 0 && api.signedIn && showPushPrompt)
+                    MaterialBanner(
+                      content: const Text('Activá las notificaciones para recibir avisos de tus pedidos.'),
+                      actions: [
+                        TextButton(onPressed: () => setState(() => showPushPrompt = false), child: const Text('Ahora no')),
+                        FilledButton(onPressed: () {setState(() => showPushPrompt = false); push.enable();},child: const Text('Activar')),
+                      ],
+                    ),
                   Expanded(
                     child: switch (tab) {
                       0 || 1 => ShopPage(
@@ -252,6 +279,8 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ),
                           ),
+                          if (api.signedIn)
+                            Card(child: ListTile(leading: const Icon(Icons.notifications_outlined), title: const Text('Notificaciones'), trailing: const Icon(Icons.chevron_right), onTap: () => showPushSettings(context, push))),
                           if (api.signedIn)
                             Card(
                               child: ListTile(

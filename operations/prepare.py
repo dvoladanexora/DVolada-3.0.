@@ -14,3 +14,6 @@ brand=pathlib.Path('../public/branding/v1.0.2')
 for p in base.glob('src/main/res/mipmap-*/ic_launcher.png'):shutil.copyfile(brand/(role+'-icon.png'),p)
 pathlib.Path('assets').mkdir(exist_ok=True)
 shutil.copyfile(brand/(role+'-logo.png'),'assets/dvolada.png')
+
+import subprocess
+subprocess.run([sys.executable, "../native-platform/prepare_push.py", role, "android"], check=True)

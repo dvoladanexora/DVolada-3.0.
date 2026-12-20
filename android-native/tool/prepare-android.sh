@@ -23,5 +23,6 @@ s=s.replace('<application','<uses-permission android:name="android.permission.IN
 s=s.replace('android:label="dvolada_cliente"','android:label="Dvolada Cliente (Piloto)" android:allowBackup="false" android:usesCleartextTraffic="false"')
 manifest.write_text(s)
 PY
+python3 ../native-platform/prepare_push.py customer "$tmp/stage/android"
 cp -R "$tmp/stage/android" ./android
 echo 'Scaffold prepared with isolated pilot ID. Test before compiling any APK.'

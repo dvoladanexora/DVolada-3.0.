@@ -22,12 +22,12 @@ jobs:
           cache-disabled: true
       - name: Prepare build tools and branding
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           python3 mobile-push-android/prepare.py
           mkdir staging
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" staging/
           cp "$ANDROID_HOME/build-tools/36.0.0/"{aapt,zipalign} staging/
-          cp "$ANDROID_HOME/build-tools/36.0.0/lib64/libc++.so" staging/
+          cp -r "$ANDROID_HOME/build-tools/36.0.0/lib64" staging/
       - name: Build unsigned release packages for local finalization
         run: |
           cd mobile-push-android

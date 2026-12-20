@@ -39,7 +39,7 @@ class _Desk extends State<Desk>{
   String code='';
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(name),content:pin?TextField(autofocus:true,obscureText:true,keyboardType:TextInputType.number,maxLength:6,onChanged:(s)=>code=s,decoration:const InputDecoration(labelText:'PIN de entrega')):const Text('¿Confirmás este cambio en Pruebas?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Volver')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Confirmar'))]));
   if(ok!=true||!mounted)return;
-  if(pin){if(!RegExp(r'^[0-9]{6}$').hasMatch(code)){setState(()=>error='El PIN debe tener seis dígitos.');return;}body['pin']=code;}
+  if(pin){if(!RegExp(r'^(?:[0-9]{4}|[0-9]{6})$').hasMatch(code)){setState(()=>error='El PIN debe tener cuatro o seis dígitos.');return;}body['pin']=code;}
   await run(()async{
    final url='/api/v1/$path';
    if(post){await api.post(url,body:body,idempotencyKey:uuid());}else{await api.patch(url,body:body,idempotencyKey:uuid());}
@@ -49,7 +49,7 @@ class _Desk extends State<Desk>{
  Widget heading(String s)=>Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Text(s,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold)));
  Widget button(String label,VoidCallback fn)=>FilledButton.tonal(onPressed:busy?null:fn,child:Text(label));
  Widget order(Json o,{bool offer=false}){
-  final id=o['id'],status=o['status'],n=o['orderNumber'],v=o['version'];
+  final id=o['id'],status=o['status']??'Entregado',n=o['orderNumber'],v=o['version'];
   final path='$role/orders/$id';
   final next=restaurant?{'Pendiente':'Aceptado','Aceptado':'Preparando','Preparando':'Listo','Listo':o['deliveryMethod']=='pickup'?'Entregado':null}[status]:{'Listo':'Recogido','Recogido':'En camino','En camino':'En ubicación'}[status];
   final version={'expectedVersion':v};
@@ -74,6 +74,7 @@ class _Desk extends State<Desk>{
    if(o['deliveryMethod']!=null)Text(o['deliveryMethod']=='pickup'?'Recoger en local':'A domicilio'),
    for(final line in jsonRows(o['items']))Text("${line['qty']} × ${line['name']}   ${(line['extras'] as List? ?? []).join(', ')}"),
    for(final k in ['note','pickupAddress','deliveryAddress'])if(o[k]!=null)Text(o[k].toString()),
+   if(o['earningsMinor'] is num)Text("Ganancia ${lempiras(o['earningsMinor'])}"),
    if(o['totalMinor'] is num)Text(lempiras(o['totalMinor'])),
    if(!restaurant&&o['deliveryFeeMinor'] is num)Text("Envío ${lempiras(o['deliveryFeeMinor'])}"),
    const SizedBox(height:8),Wrap(spacing:8,runSpacing:6,children:actions)

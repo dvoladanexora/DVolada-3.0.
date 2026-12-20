@@ -1,17 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'design.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 
 const title=restaurant?'Restaurantes':admin?'Control':'Repartidores';
-void main()=>runApp(MaterialApp(debugShowCheckedModeBanner:false,locale:const Locale('es'),supportedLocales:const [Locale('es')],localizationsDelegates:GlobalMaterialLocalizations.delegates,theme:skin(Brightness.light),darkTheme:skin(Brightness.dark),home:const Desk()));
-ThemeData skin(Brightness b)=>ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xffdf501f),brightness:b),inputDecorationTheme:InputDecorationTheme(filled:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(17),borderSide:BorderSide.none)),filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(minimumSize:const Size(0,48))));
+void main() => runApp(const OperationsApp());
+class OperationsApp extends StatefulWidget {
+  const OperationsApp({super.key});
+  @override
+  State<OperationsApp> createState() => _OperationsAppState();
+}
+class _OperationsAppState extends State<OperationsApp> {
+  ThemeMode mode = ThemeMode.system;
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    title: 'Dvolada $title · Pruebas',
+    locale: const Locale('es'),
+    supportedLocales: const [Locale('es')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: dvoladaTheme(Brightness.light),
+    darkTheme: dvoladaTheme(Brightness.dark),
+    themeMode: mode,
+    builder: dvoladaSystemChrome,
+    home: Desk(switchTheme: () {
+      final dark = mode == ThemeMode.dark ||
+        (mode == ThemeMode.system &&
+         View.of(context).platformDispatcher.platformBrightness == Brightness.dark);
+      setState(() => mode = dark ? ThemeMode.light : ThemeMode.dark);
+    }),
+  );
+}
 class Desk extends StatefulWidget{
- const Desk({super.key});
+ final VoidCallback switchTheme;
+ const Desk({super.key, required this.switchTheme});
  @override State<Desk> createState()=>_Desk();
 }
 class _Desk extends State<Desk>{
  final api=ApiClient(),mail=TextEditingController(),secret=TextEditingController();
  bool busy=false,boot=true; String? error; Json data={},caps={};int page=0;
+ bool navigationVisible=true;
+ bool onUserScroll(UserScrollNotification notification) {
+   if(notification.metrics.axis != Axis.vertical || notification.direction == ScrollDirection.idle) return false;
+   final show = notification.direction == ScrollDirection.forward || notification.metrics.maxScrollExtent <= 0 || notification.metrics.pixels <= notification.metrics.minScrollExtent;
+   if(mounted && show != navigationVisible) setState(() => navigationVisible = show);
+   return false;
+ }
  @override void initState(){super.initState();run(()async{if(await api.restore())await fetch();});}
  @override void dispose(){mail.dispose();secret.dispose();super.dispose();}
  Future<void> run(Future<void> Function() action)async{
@@ -69,7 +104,10 @@ class _Desk extends State<Desk>{
    if(mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:Text('Pedido #$n'),scrollable:true,content:Text([for(final line in jsonRows(detail['items']))"${line['quantity']} × ${line['name_snapshot']}",detail['note'],detail['deliveryAddress']].whereType<String>().join('\n')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cerrar'))]));
   })));
   return Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Text('#$n  ·  $status',style:Theme.of(context).textTheme.titleMedium),
+   Wrap(spacing:10,runSpacing:6,crossAxisAlignment:WrapCrossAlignment.center,children:[
+     Text('Pedido #$n',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w700)),
+     Chip(label:Text(status.toString()),backgroundColor:Theme.of(context).colorScheme.secondaryContainer,side:BorderSide.none),
+   ]),
    if(o['restaurantName']!=null)Text(o['restaurantName'].toString()),
    if(o['deliveryMethod']!=null)Text(o['deliveryMethod']=='pickup'?'Recoger en local':'A domicilio'),
    for(final line in jsonRows(o['items']))Text("${line['qty']} × ${line['name']}   ${(line['extras'] as List? ?? []).join(', ')}"),
@@ -81,11 +119,40 @@ class _Desk extends State<Desk>{
   ])));
  }
  List<Widget> panel(){
-  if(admin)return [heading('Resumen de operaciones'),for(final x in [['restaurants','open','Restaurantes abiertos'],['restaurants','affiliated','Negocios afiliados'],['orders','active','Pedidos activos'],['couriers','available','Repartidores disponibles'],['today','orders','Pedidos de hoy'],['today','delivered','Entregados hoy'],['alerts','lockedPins','PIN bloqueados']])Card(child:ListTile(title:Text(x[2]),trailing:Text(jsonObject(data[x[0]])[x[1]]?.toString()??'—',style:Theme.of(context).textTheme.headlineSmall)))];
+  if(admin)return [
+    heading('Resumen de operaciones'),
+    LayoutBuilder(builder:(context,constraints){
+      final columns=constraints.maxWidth>=300?2:1;
+      final width=(constraints.maxWidth-(columns-1)*12)/columns;
+      final metrics=[
+        ('restaurants','open','Restaurantes abiertos',Icons.storefront_outlined),
+        ('restaurants','affiliated','Negocios afiliados',Icons.business_outlined),
+        ('orders','active','Pedidos activos',Icons.receipt_long_outlined),
+        ('couriers','available','Repartidores disponibles',Icons.delivery_dining_outlined),
+        ('today','orders','Pedidos de hoy',Icons.today_outlined),
+        ('today','delivered','Entregados hoy',Icons.task_alt),
+        ('alerts','lockedPins','PIN bloqueados',Icons.lock_outline),
+      ];
+      return Wrap(spacing:12,runSpacing:8,children:[
+        for(final (group,key,label,icon) in metrics)
+          SizedBox(width:width,child:Card(child:Padding(
+            padding:const EdgeInsets.all(16),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Icon(icon,color:Theme.of(context).colorScheme.primary),
+              const SizedBox(height:10),
+              Text(jsonObject(data[group])[key]?.toString()??'—',
+                style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w700)),
+              const SizedBox(height:6),
+              Text(label,style:Theme.of(context).textTheme.bodyMedium),
+            ]),
+          ))),
+      ]);
+    }),
+  ];
   final available=jsonObject(data['profile'])['available']==1;
   return [
    if(restaurant)...[heading(api.shopName),Wrap(spacing:8,children:[for(final e in {'open':'Abierto','paused':'Pausado','closed':'Cerrado'}.entries)ChoiceChip(label:Text(e.value),selected:caps['onlineState']==e.key,onSelected:busy?null:(_)=>change(e.value,'restaurant/availability',{'state':e.key}))])],
-   if(!restaurant&&page==0&&data['profile']!=null)SwitchListTile(title:const Text('Disponible para entregas'),value:available,onChanged:busy?null:(v)=>change(v?'Conectarme':'Desconectarme','courier/availability',{'available':v})),
+   if(!restaurant&&page==0&&data['profile']!=null)Card(child:SwitchListTile(secondary:Icon(available?Icons.delivery_dining:Icons.pause_circle_outline),title:Text(available?'Disponible para entregas':'No disponible'),subtitle:Text(available?'Podés recibir ofertas de pedidos.':'Activá tu disponibilidad para recibir ofertas.'),value:available,onChanged:busy?null:(v)=>change(v?'Conectarme':'Desconectarme','courier/availability',{'available':v}))),
    if(restaurant&&page==2)...[heading('Menú'),for(final p in jsonRows(data['products']))Card(child:ListTile(title:Text(p['name'].toString()),subtitle:Text(p['category']?.toString()??''),trailing:Text(lempiras(minor(p['price_minor']??p['priceMinor'])))))]
    else ...[if(jsonRows(data['available']).isNotEmpty)heading('Ofertas'),for(final o in jsonRows(data['available']))order(o,offer:true),
    heading(page==0?'Pedidos activos':restaurant?'Cocina':'Historial'),
@@ -95,13 +162,13 @@ class _Desk extends State<Desk>{
  }
  @override Widget build(BuildContext context){
  final signed=api.signedIn;
- return Scaffold(appBar:AppBar(title:const Text(title),actions:[if(signed)...[IconButton(tooltip:'Actualizar',onPressed:busy?null:()=>run(fetch),icon:const Icon(Icons.refresh)),IconButton(tooltip:'Cerrar sesión',onPressed:busy?null:()=>run(()async{data={};caps={};page=0;await api.signOut();}),icon:const Icon(Icons.logout))]]),
- body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:640),child:RefreshIndicator(onRefresh:()=>run(signed?fetch:()async{if(await api.restore())await fetch();}),child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(18),children:[
+ return Scaffold(appBar:AppBar(title:const Text('Dvolada $title'),actions:[IconButton(tooltip:'Cambiar tema',onPressed:widget.switchTheme,icon:Icon(Theme.of(context).brightness==Brightness.dark?Icons.light_mode_outlined:Icons.dark_mode_outlined)),if(signed)...[IconButton(tooltip:'Actualizar',onPressed:busy?null:()=>run(fetch),icon:const Icon(Icons.refresh)),IconButton(tooltip:'Cerrar sesión',onPressed:busy?null:()=>run(()async{data={};caps={};page=0;navigationVisible=true;await api.signOut();}),icon:const Icon(Icons.logout))]]),
+ body:NotificationListener<UserScrollNotification>(onNotification:onUserScroll,child:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:640),child:RefreshIndicator(onRefresh:()=>run(signed?fetch:()async{if(await api.restore())await fetch();}),child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(18),children:[
  if(busy)const LinearProgressIndicator(),
  if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
  if(!boot&&!signed)...[const SizedBox(height:30),Image.asset('assets/dvolada.png',height:118),heading('Ingresar a $title'),if(admin)const Text('Usá el código temporal generado en Control con tu cuenta autorizada.')else TextField(controller:mail,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:14),TextField(controller:secret,obscureText:true,autocorrect:false,enableSuggestions:false,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:admin?'Código temporal':'Contraseña')),const SizedBox(height:18),FilledButton(onPressed:busy?null:login,child:const Text('Ingresar')),const SizedBox(height:18),const Text('Dvolada · Piloto de Pruebas',textAlign:TextAlign.center)],
  if(signed)...panel()
- ]))))),
- bottomNavigationBar:!signed||admin?null:NavigationBar(selectedIndex:page,onDestinationSelected:(i){if(!busy){page=i;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),if(restaurant)const NavigationDestination(icon:Icon(Icons.menu_book),label:'Menú')]));
+ ])))))),
+ bottomNavigationBar:!signed||admin?null:AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),alignment:Alignment.bottomCenter,child:navigationVisible||MediaQuery.accessibleNavigationOf(context)?NavigationBar(selectedIndex:page,onDestinationSelected:(i){if(!busy){page=i;navigationVisible=true;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),if(restaurant)const NavigationDestination(icon:Icon(Icons.menu_book),label:'Menú')]):const SizedBox.shrink()));
  }
 }

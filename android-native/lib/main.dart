@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'core/design.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/access_page.dart';
@@ -18,40 +20,14 @@ class DvoladaApp extends StatefulWidget {
 
 class _DvoladaAppState extends State<DvoladaApp> {
   ThemeMode mode = ThemeMode.system;
-  ThemeData theme(Brightness b) {
-    final colors =
-        ColorScheme.fromSeed(
-          seedColor: const Color(0xffed5b28),
-          brightness: b,
-        ).copyWith(
-          primary: b == Brightness.dark
-              ? const Color(0xffff9b6d)
-              : const Color(0xffaf300b),
-        );
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colors,
-      inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-        filled: true,
-        fillColor: colors.surfaceContainerLow,
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-      ),
-      cardTheme: CardThemeData(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext c) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Dvolada Cliente · Pruebas',
-    theme: theme(Brightness.light),
-    darkTheme: theme(Brightness.dark),
+    theme: dvoladaTheme(Brightness.light),
+    darkTheme: dvoladaTheme(Brightness.dark),
+    builder: dvoladaSystemChrome,
     themeMode: mode,
     locale: const Locale('es', 'HN'),
     supportedLocales: const [Locale('es', 'HN'), Locale('es')],
@@ -79,6 +55,18 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final api = ApiClient(), cart = ShopState();
   int tab = 0;
+  bool navigationVisible = true;
+  bool onUserScroll(UserScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical ||
+        notification.direction == ScrollDirection.idle) return false;
+    final show = notification.direction == ScrollDirection.forward ||
+        notification.metrics.maxScrollExtent <= 0 ||
+        notification.metrics.pixels <= notification.metrics.minScrollExtent;
+    if (show != navigationVisible && mounted) {
+      setState(() => navigationVisible = show);
+    }
+    return false;
+  }
   String? warning;
   bool booting = true;
   @override
@@ -138,7 +126,7 @@ class _HomePageState extends State<HomePage> {
       await api.signOut();
     } catch (_) {}
     cart.clear();
-    if (mounted) setState(() => tab = 0);
+    if (mounted) setState(() { tab = 0; navigationVisible = true; });
   }
 
   Future<void> openCart() async {
@@ -153,7 +141,7 @@ class _HomePageState extends State<HomePage> {
             login: login,
             showOrders: () {
               Navigator.pop(page);
-              if (mounted) setState(() => tab = 2);
+              if (mounted) setState(() { tab = 2; navigationVisible = true; });
             },
           ),
         ),
@@ -193,7 +181,9 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: NotificationListener<UserScrollNotification>(
+        onNotification: onUserScroll,
+        child: SafeArea(
         child: booting
             ? const Center(child: CircularProgressIndicator())
             : Column(
@@ -281,10 +271,14 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-      ),
-      bottomNavigationBar: NavigationBar(
+      )),
+      bottomNavigationBar: AnimatedSize(
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+        alignment: Alignment.bottomCenter,
+        child: navigationVisible || MediaQuery.accessibleNavigationOf(context)
+          ? NavigationBar(
         selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() => tab = v),
+        onDestinationSelected: (v) => setState(() { tab = v; navigationVisible = true; }),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -301,6 +295,7 @@ class _HomePageState extends State<HomePage> {
           ),
           NavigationDestination(icon: Icon(Icons.more_horiz), label: 'Más'),
         ],
+      ) : const SizedBox.shrink(),
       ),
     );
   }

@@ -1,0 +1,34 @@
+name: Native session and checkout tests
+on:
+  push:
+    branches: [qa/native-android-20261219]
+    paths: ['native-checks/**', '.github/workflows/native-checks.yml']
+permissions:
+  contents: read
+jobs:
+  session:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - run: |
+          for app in android-native operations; do
+            mkdir -p "$app/assets" "$app/test"
+            cp public/branding/v1.0.2/customer-logo.png "$app/assets/dvolada.png"
+            (cd "$app"; flutter pub get)
+          done
+          cp native-checks/session_test.dart operations/test/
+          cp native-checks/customer_test.dart android-native/test/
+          cd operations
+          for role in restaurant courier control; do
+            flutter test --reporter expanded --dart-define=ROLE=$role
+          done
+          cd ../android-native
+          flutter test --reporter expanded

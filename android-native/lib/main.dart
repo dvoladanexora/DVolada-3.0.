@@ -184,6 +184,8 @@ class _HomePageState extends State<HomePage> {
       body: NotificationListener<UserScrollNotification>(
         onNotification: onUserScroll,
         child: SafeArea(
+        child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
         child: booting
             ? const Center(child: CircularProgressIndicator())
             : Column(
@@ -271,7 +273,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-      )),
+      )))),
       bottomNavigationBar: AnimatedSize(
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
         alignment: Alignment.bottomCenter,

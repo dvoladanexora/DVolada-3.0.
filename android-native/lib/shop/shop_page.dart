@@ -156,6 +156,15 @@ class _ShopPageState extends State<ShopPage> {
     return {'restaurants': list};
   }
 
+  void submitSearch(String value) {
+    final next = value.trim();
+    if(next == query) return;
+    setState(() {
+      query = next;
+      if(!widget.restaurantsOnly) current = fetch();
+    });
+  }
+
   Future<void> menu(String id, {String? selectedDish}) async {
     if (id.isEmpty) return;
     await Navigator.push(
@@ -234,18 +243,10 @@ class _ShopPageState extends State<ShopPage> {
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.arrow_forward),
                   tooltip: 'Buscar',
-                  onPressed: () {
-                    setState(() {
-                      query = search.text.trim();
-                      current = fetch();
-                    });
-                  },
+                  onPressed: () => submitSearch(search.text),
                 ),
               ),
-              onSubmitted: (s) => setState(() {
-                query = s.trim();
-                current = fetch();
-              }),
+              onSubmitted: submitSearch,
             ),
             const SizedBox(height: 14),
             if (state.connectionState != ConnectionState.done)
@@ -259,8 +260,12 @@ class _ShopPageState extends State<ShopPage> {
             ] else if (rows.isEmpty)
               const Text('No se encontraron resultados.')
             else
-              for (final row in rows)
-                Card(
+              LayoutBuilder(builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 900 ? 3 : constraints.maxWidth >= 560 ? 2 : 1;
+                final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+                return Wrap(spacing: 12, runSpacing: 4, children: [
+                  for (final row in rows)
+                    SizedBox(width: width, child: Card(
                   child: ListTile(
                     leading: RemoteDishPhoto(
                       api: widget.api,
@@ -287,7 +292,9 @@ class _ShopPageState extends State<ShopPage> {
                           : row['id']?.toString(),
                     ),
                   ),
-                ),
+                )),
+                ]);
+              }),
             if (!widget.restaurantsOnly && data['next'] is String)
               OutlinedButton(
                 onPressed: () {

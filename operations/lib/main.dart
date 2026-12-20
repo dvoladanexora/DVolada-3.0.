@@ -122,7 +122,7 @@ class _Desk extends State<Desk>{
   if(admin)return [
     heading('Resumen de operaciones'),
     LayoutBuilder(builder:(context,constraints){
-      final columns=constraints.maxWidth>=300?2:1;
+      final columns=constraints.maxWidth>=900?4:constraints.maxWidth>=640?3:constraints.maxWidth>=300?2:1;
       final width=(constraints.maxWidth-(columns-1)*12)/columns;
       final metrics=[
         ('restaurants','open','Restaurantes abiertos',Icons.storefront_outlined),
@@ -163,7 +163,7 @@ class _Desk extends State<Desk>{
  @override Widget build(BuildContext context){
  final signed=api.signedIn;
  return Scaffold(appBar:AppBar(title:const Text('Dvolada $title'),actions:[IconButton(tooltip:'Cambiar tema',onPressed:widget.switchTheme,icon:Icon(Theme.of(context).brightness==Brightness.dark?Icons.light_mode_outlined:Icons.dark_mode_outlined)),if(signed)...[IconButton(tooltip:'Actualizar',onPressed:busy?null:()=>run(fetch),icon:const Icon(Icons.refresh)),IconButton(tooltip:'Cerrar sesión',onPressed:busy?null:()=>run(()async{data={};caps={};page=0;navigationVisible=true;await api.signOut();}),icon:const Icon(Icons.logout))]]),
- body:NotificationListener<UserScrollNotification>(onNotification:onUserScroll,child:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:640),child:RefreshIndicator(onRefresh:()=>run(signed?fetch:()async{if(await api.restore())await fetch();}),child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(18),children:[
+ body:NotificationListener<UserScrollNotification>(onNotification:onUserScroll,child:SafeArea(child:Center(child:ConstrainedBox(constraints:BoxConstraints(maxWidth:signed?(admin?1120:900):480),child:RefreshIndicator(onRefresh:()=>run(signed?fetch:()async{if(await api.restore())await fetch();}),child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(18),children:[
  if(busy)const LinearProgressIndicator(),
  if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
  if(!boot&&!signed)...[const SizedBox(height:30),Image.asset('assets/dvolada.png',height:118),heading('Ingresar a $title'),if(admin)const Text('Usá el código temporal generado en Control con tu cuenta autorizada.')else TextField(controller:mail,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:14),TextField(controller:secret,obscureText:true,autocorrect:false,enableSuggestions:false,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:admin?'Código temporal':'Contraseña')),const SizedBox(height:18),FilledButton(onPressed:busy?null:login,child:const Text('Ingresar')),const SizedBox(height:18),const Text('Dvolada · Piloto de Pruebas',textAlign:TextAlign.center)],

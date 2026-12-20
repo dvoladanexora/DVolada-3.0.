@@ -1,7 +1,7 @@
 name: dvolada_cliente
 description: Aplicaciones Android de Dvolada Operaciones, sin WebView.
 publish_to: none
-version: 1.0.12+13
+version: 1.0.13+14
 environment:
   sdk: '>=3.7.0 <4.0.0'
 dependencies:

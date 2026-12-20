@@ -6,6 +6,7 @@ import 'design.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 import 'push.dart';
+import 'restaurant_task_bar.dart';
 
 const title=restaurant?'Restaurantes':admin?'Control':'Repartidores';
 void main() {
@@ -244,6 +245,6 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
  if(!boot&&!signed)...[const SizedBox(height:30),Image.asset('assets/dvolada.png',height:118),heading('Ingresar a $title'),if(admin)const Text('Usá el código temporal generado en Control con tu cuenta autorizada.')else TextField(controller:mail,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:14),TextField(controller:secret,obscureText:true,autocorrect:false,enableSuggestions:false,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:admin?'Código temporal':'Contraseña')),const SizedBox(height:18),if(error!=null)OutlinedButton(onPressed:busy?null:()=>run(()async{if(await api.restore()){await fetch();unawaited(push.refresh());}}),child:const Text('Reintentar sesión guardada')),FilledButton(onPressed:busy?null:login,child:const Text('Ingresar')),const SizedBox(height:18),const Text('Dvolada · Piloto de Pruebas',textAlign:TextAlign.center)],
  if(signed)...panel()
  ])))))),
- bottomNavigationBar:!signed||admin?null:AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),alignment:Alignment.bottomCenter,child:navigationVisible||keepNavigationVisible(context)?NavigationBar(selectedIndex:page,labelBehavior:MediaQuery.sizeOf(context).width<360||MediaQuery.textScalerOf(context).scale(14)>18?NavigationDestinationLabelBehavior.onlyShowSelected:NavigationDestinationLabelBehavior.alwaysShow,onDestinationSelected:(i){if(!busy){page=i;navigationVisible=true;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),if(restaurant)const NavigationDestination(icon:Icon(Icons.menu_book),label:'Menú')]):const SizedBox.shrink()));
+ bottomNavigationBar:!signed||admin?null:AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),alignment:Alignment.bottomCenter,child:navigationVisible||keepNavigationVisible(context)?(restaurant?RestaurantTaskBar(selectedIndex:page,onSelected:busy?null:(i){if(i==page)return;page=i;navigationVisible=true;data={};run(fetch);}):NavigationBar(selectedIndex:page,labelBehavior:MediaQuery.sizeOf(context).width<360||MediaQuery.textScalerOf(context).scale(14)>18?NavigationDestinationLabelBehavior.onlyShowSelected:NavigationDestinationLabelBehavior.alwaysShow,onDestinationSelected:(i){if(!busy){page=i;navigationVisible=true;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),] )):const SizedBox.shrink()));
  }
 }

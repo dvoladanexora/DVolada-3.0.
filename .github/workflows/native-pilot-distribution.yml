@@ -29,6 +29,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
       - name: Sign clean-install pilots with an isolated temporary test certificate
         shell: bash
         env:
@@ -50,7 +53,6 @@ jobs:
             KIND="temporary dedicated pilot certificate; future builds may require clean install"
           fi
           export PASS
-          sdkmanager 'build-tools;36.0.0'
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir output
           for role in customer restaurant courier control; do

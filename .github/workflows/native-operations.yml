@@ -2,7 +2,7 @@ name: Native operations QA
 on:
   push:
     branches: [qa/native-android-20261219]
-    paths: ['operations/**', '.github/workflows/native-operations.yml']
+    paths: ['operations/**', 'mirror.sh']
 permissions:
   contents: read
 jobs:
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        role: [courier]
+        role: [restaurant, courier, control]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:

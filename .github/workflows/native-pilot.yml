@@ -2,7 +2,7 @@ name: Android native QA pilot
 on:
   push:
     branches: [qa/native-android-20261219]
-    paths: ['android-native/**', '.github/workflows/native-pilot.yml']
+    paths: ['android-native/**', 'mirror.sh']
 permissions:
   contents: read
 jobs:
@@ -26,6 +26,7 @@ jobs:
           channel: stable
           cache: true
       - run: |
+          bash ../mirror.sh
           mkdir -p assets
           cp ../public/branding/v1.0.2/customer-logo.png assets/dvolada.png
           bash tool/prepare-android.sh

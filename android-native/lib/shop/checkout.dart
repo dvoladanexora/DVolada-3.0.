@@ -85,6 +85,8 @@ class PendingCheckout {
 
   static const _safeCorrections = {
     'RESTAURANT_NOT_ACCEPTING',
+    'RESTAURANT_HOURS_CLOSED',
+    'PHONE_REQUIRED',
     'PRODUCT_UNAVAILABLE',
     'CHECKOUT_TOTAL_CHANGED',
     'COUPON_UNAVAILABLE',

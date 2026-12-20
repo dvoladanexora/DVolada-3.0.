@@ -27,6 +27,9 @@ class ApiException implements Exception {
   final String code;
   const ApiException(this.status, this.code);
   String get friendly => switch (code) {
+    'RESTAURANT_HOURS_CLOSED' => 'Fuera del horario de atención. Tu carrito se conserva. Podés intentarlo cuando abra.',
+    'PHONE_REQUIRED' => 'Ingresá un teléfono de Honduras de ocho dígitos.',
+    'PENDING_ORDER' => 'Verificá el pedido anterior antes de enviar otro.',
     'RESTAURANT_NOT_ACCEPTING' => 'El restaurante no está recibiendo pedidos.',
     'PRODUCT_UNAVAILABLE' =>
       'Un producto ya no está disponible. Revisá el menú.',

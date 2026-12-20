@@ -24,10 +24,10 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           python3 mobile-push-android/prepare.py
-          mkdir staging
-          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" staging/
-          cp "$ANDROID_HOME/build-tools/36.0.0/"{aapt,zipalign} staging/
-          cp -r "$ANDROID_HOME/build-tools/36.0.0/lib64" staging/
+          mkdir offline-output-109
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" offline-output-109/
+          cp "$ANDROID_HOME/build-tools/36.0.0/"{aapt,zipalign} offline-output-109/
+          cp -r "$ANDROID_HOME/build-tools/36.0.0/lib64" offline-output-109/
       - name: Build unsigned release packages for local finalization
         run: |
           cd mobile-push-android
@@ -44,9 +44,9 @@ jobs:
           </resources>
           XML
           gradle --no-daemon :app:assembleCustomerRelease :app:assembleRestaurantRelease :app:assembleCourierRelease :app:assembleControlRelease
-          cp app/build/outputs/apk/*/release/*unsigned.apk ../staging/
+          cp app/build/outputs/apk/*/release/*unsigned.apk ../offline-output-109/
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-intermediates-109
-          path: staging/
+          path: offline-output-109/
           retention-days: 1

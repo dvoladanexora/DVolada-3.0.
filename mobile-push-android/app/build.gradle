@@ -17,8 +17,8 @@ android {
         minSdk 23
         targetSdk 36
         manifestPlaceholders = [appTheme: "@android:style/Theme.Material.Light.NoActionBar"]
-        versionCode 9
-        versionName '1.0.8'
+        versionCode 10
+        versionName '1.0.9'
         buildConfigField 'String', 'ONESIGNAL_APP_ID', '"c16481f6-d40e-4e07-bb2e-e8d9ebb406f2"'
     }
     buildFeatures { buildConfig true }
@@ -34,7 +34,7 @@ android {
     flavorDimensions += 'role'
     productFlavors {
         customer { dimension 'role'; applicationId 'hn.nexora.dvolada.cliente.pruebas'; resValue 'string','app_name','Dvolada Cliente (Pruebas)'; buildConfigField 'String','ROLE','"customer"'; buildConfigField 'String','ENTRY','"/cliente/cuenta/"' }
-        restaurant { dimension 'role'; versionCode 9; versionName '1.0.8'; manifestPlaceholders = [appTheme: '@style/DvoladaRestaurantSystemTheme']; applicationId 'hn.nexora.dvolada.restaurantes.pruebas'; resValue 'string','app_name','Dvolada Restaurantes (Pruebas)'; buildConfigField 'String','ROLE','"restaurant"'; buildConfigField 'String','ENTRY','"/restaurantes/"' }
+        restaurant { dimension 'role'; versionCode 10; versionName '1.0.9'; manifestPlaceholders = [appTheme: '@style/DvoladaRestaurantSystemTheme']; applicationId 'hn.nexora.dvolada.restaurantes.pruebas'; resValue 'string','app_name','Dvolada Restaurantes (Pruebas)'; buildConfigField 'String','ROLE','"restaurant"'; buildConfigField 'String','ENTRY','"/restaurantes/"' }
         control { dimension 'role'; applicationId 'hn.nexora.dvoladacontrol'; resValue 'string','app_name','Dvolada Control (Pruebas)'; buildConfigField 'String','ROLE','"control"'; buildConfigField 'String','ENTRY','"/cuenta"' }
         courier { dimension 'role'; applicationId 'hn.nexora.dvolada.repartidores.pruebas'; resValue 'string','app_name','Dvolada Repartidores (Pruebas)'; buildConfigField 'String','ROLE','"courier"'; buildConfigField 'String','ENTRY','"/repartidores/"' }
     }

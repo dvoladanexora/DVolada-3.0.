@@ -1,0 +1,52 @@
+name: Dvolada QA 1.0.9 build for offline signing
+on:
+  push:
+    branches: ['qa/dvolada-android-1.0.9-ready-20261217']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-disabled: true
+      - name: Prepare build tools and branding
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          python3 mobile-push-android/prepare.py
+          mkdir offline-output-109
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" offline-output-109/
+          cp "$ANDROID_HOME/build-tools/36.0.0/"{aapt,zipalign} offline-output-109/
+          cp -r "$ANDROID_HOME/build-tools/36.0.0/lib64" offline-output-109/
+      - name: Build unsigned release packages for local finalization
+        run: |
+          cd mobile-push-android
+          sed -i 's/signingConfig signingConfigs.qa/signingConfig null/' app/build.gradle
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/firebase_offline.xml <<'XML'
+          <resources>
+          <string name="google_app_id" translatable="false">XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX</string>
+          <string name="google_api_key" translatable="false">YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY</string>
+          <string name="google_crash_reporting_api_key" translatable="false">YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY</string>
+          <string name="google_storage_bucket" translatable="false">dvolada-pruebas.firebasestorage.app</string>
+          <string name="project_id" translatable="false">dvolada-pruebas</string>
+          <string name="gcm_defaultSenderId" translatable="false">983581976667</string>
+          </resources>
+          XML
+          gradle --no-daemon :app:assembleCustomerRelease :app:assembleRestaurantRelease :app:assembleCourierRelease :app:assembleControlRelease
+          cp app/build/outputs/apk/*/release/*unsigned.apk ../offline-output-109/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-intermediates-109
+          path: offline-output-109/
+          retention-days: 1

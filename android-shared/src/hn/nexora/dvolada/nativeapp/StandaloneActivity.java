@@ -70,7 +70,8 @@ public abstract class StandaloneActivity extends Activity {
   if(Build.VERSION.SDK_INT>=30){
    int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
     android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-   window.getInsetsController().setSystemBarsAppearance(night?0:mask,mask);
+   android.view.WindowInsetsController controller=window.getInsetsController();
+   if(controller!=null)controller.setSystemBarsAppearance(night?0:mask,mask);
   }else{
    window.setStatusBarColor(surface);
    window.setNavigationBarColor(Build.VERSION.SDK_INT<26?Color.rgb(14,23,37):surface);

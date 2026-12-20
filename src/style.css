@@ -1376,3 +1376,16 @@ body:has(.modal-backdrop) .mobile-nav.dv-compact-nav{visibility:hidden!important
 
 .dv-dish-description{display:block;overflow-wrap:anywhere;white-space:pre-line;color:var(--muted);font-weight:400;line-height:1.35}
 .dv-shelf-food-card .dv-dish-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* Customer small devices, large text and landscape; scroll inside dialogs only. */
+.dv32 :is(.shell,.app-content,.dv-sound-onboard,.dv-sound-onboard-info,.dv-sound-onboard-actions){min-width:0}
+.dv32 :is(.dv-sound-onboard-info,.dv-sound-onboard-actions button){overflow-wrap:anywhere}
+.dv32 :is(input,select,textarea){max-width:100%;min-width:0}
+.dv32 :is(.dv-sound-dialog,.dv-more-sheet,.dv-welcome-portal-glass){max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:480px){
+ .dv32 .dv-sound-onboard{flex-wrap:wrap;gap:8px}
+ .dv32 .dv-sound-onboard-info{flex:1 1 150px}
+ .dv32 .dv-sound-onboard-actions{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .dv32 .dv-sound-onboard-actions button{min-height:44px;white-space:normal}
+ .dv32 .mobile-nav.dv-compact-nav>button span{white-space:normal;overflow-wrap:anywhere;line-height:1.1}
+}

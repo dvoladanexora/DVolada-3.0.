@@ -411,3 +411,23 @@
 .dvl-store-media header{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .dvl-store-media h2{font-size:1rem;margin:0}
 .dvl-store-media>img{display:block;width:100%;height:min(48dvh,360px);object-fit:contain;background:#02060c2b;border-radius:.75rem}
+
+/* Shared small-screen safeguards: let cards and controls shrink, not the page. */
+.dvl-app :is(.dvl-main,.dvl-panel,.dvl-order,.dvl-stack,.dvl-columns,.dvl-grid){min-width:0}
+.dvl-app :is(.dvl-order-head,.dvl-order-foot,.dvl-inline){flex-wrap:wrap;min-width:0}
+.dvl-app :is(.dvl-panel,.dvl-order) :is(p,small,h2,h3,code){overflow-wrap:anywhere}
+.dvl-app :is(input,select,textarea,img,video){max-width:100%}
+.dvl-app dialog{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overscroll-behavior:contain}
+.dvl-app dialog{overflow:auto}
+@media(max-width:480px){
+ .dvl-app .dvl-main{padding-inline:10px}
+ .dvl-app .dvl-grid{grid-template-columns:minmax(0,1fr)}
+ .dvl-app .dvl-row label{min-width:0;max-width:100%}
+ .dvl-app :is(.dvl-panel,.dvl-order){padding:clamp(10px,4vw,18px)}
+ .dvl-app .dvl-restaurant-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+ .dvl-app .dvl-restaurant-nav .dvl-action{font-size:10px;min-width:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .dvl-app dialog{max-height:calc(100dvh - 12px);overflow:auto}
+ .dvl-app .dvl-restaurant-more{bottom:0;max-height:calc(100dvh - 12px)}
+}

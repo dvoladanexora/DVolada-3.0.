@@ -358,8 +358,8 @@ export default function LiveApp({CustomerHome,audience}){
   const refresh=()=>refreshNativePush(()=>api.pushIdentity(pushOwner.split(':')[0]),pushOwner,()=>active&&pushOwnerRef.current===pushOwner).catch(error=>{
    if(error.status===401){disableNativePush().catch(()=>{});setPushEnabled(false);}
   });
-  refresh();const timer=setInterval(refresh,240000);
-  return()=>{active=false;clearInterval(timer)};
+  const stop=visiblePoll({task:refresh,delay:()=>240000,minResumeMs:60000});
+  return()=>{active=false;stop()};
  },[pushOwner,api]);
  const pushActions=!pushOwner?null:nativePushAvailable()?<>
   <Action kind="secondary" disabled={busy||offline} onClick={()=>setQaPush(!pushEnabled)}>{pushEnabled?'Desactivar notificaciones':'Activar notificaciones de Android'}</Action>
@@ -790,6 +790,7 @@ export default function LiveApp({CustomerHome,audience}){
    displayName:session.user.displayName,rename:async name=>{const data=await run(()=>api.renameClient(name),{refresh:false});if(data)setSession(old=>({...old,user:{...old.user,displayName:name}}));return Boolean(data)},
    logout:()=>logout(),application:accountEnabled?<>{!audienceShell&&<CourierApplication api={api} busy={busy} offline={offline} account={cartAccount} run={run}/>} {publicAuth&&<AccountBiometrics api={api} busy={busy} offline={offline} run={run} errorLabel={errorLabel}/>}</>:null,
    notifications:pushActions?<div className="dvl-inline">{pushActions}</div>:null,
+   notificationOffer:Boolean(pushOwner&&(nativePushAvailable()||pushConfig?.enabled)),notificationsEnabled:pushEnabled,enableNotifications:()=>setQaPush(true),
    loadOrderNotifications:()=>api.customerOrderNotifications(),
    saveOrderNotifications:p=>api.saveCustomerOrderNotifications(p),
    notice:<><ClientCodes codes={newCodes} close={()=>setNewCodes(null)}/>{offline&&<WaitOrError message="Sin conexión. No se pueden enviar pedidos." warning/>}<WaitOrError message={error} warning/><WaitOrError message={status}/><WaitOrError message={refreshWarning}/></>

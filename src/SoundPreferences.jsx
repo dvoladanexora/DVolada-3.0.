@@ -2,11 +2,11 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Bell,CheckCircle2,Volume2,VolumeX,X,Play,ShieldCheck} from 'lucide-react';
 import './sound-preferences.css';
 
-export function SoundOnboarding({onEnable,onDismiss}){
- return <aside className="dv-sound-onboard" aria-label="Activar sonido de Dvolada">
-  <div className="dv-sound-onboard-icon"><Volume2 size={22}/></div>
-  <div className="dv-sound-onboard-info"><strong>¿Querés escuchar el bip-bip? 🛵</strong><span>Activá el sonido de confirmación y escuchá una prueba. Podés cambiarlo después en Más.</span></div>
-  <div className="dv-sound-onboard-actions"><button type="button" className="dv-sound-onboard-enable" onClick={onEnable}>Activar y probar</button><button type="button" onClick={onDismiss}>Ahora no</button></div>
+export function SoundOnboarding({onEnable,onDismiss,notifications=false}){
+ return <aside className="dv-sound-onboard" aria-label={notifications?'Activar notificaciones de Dvolada':'Activar sonido de Dvolada'}>
+  <div className="dv-sound-onboard-icon">{notifications?<Bell size={22}/>:<Volume2 size={22}/>}</div>
+  <div className="dv-sound-onboard-info"><strong>{notifications?'Activá las notificaciones de tus pedidos':'¿Querés escuchar el bip-bip? 🛵'}</strong><span>{notifications?'Recibí avisos del estado de tus pedidos. Podés cambiarlo después en Más → Sonidos y notificaciones.':'Activá el sonido de confirmación y escuchá una prueba. Podés cambiarlo después en Más.'}</span></div>
+  <div className="dv-sound-onboard-actions"><button type="button" className="dv-sound-onboard-enable" onClick={onEnable}>{notifications?'Activar notificaciones':'Activar y probar'}</button><button type="button" onClick={onDismiss}>Ahora no</button></div>
  </aside>;
 }
 export default function SoundPreferences({soundEnabled,onSoundChange,onPreview,onClose,permission,onRequestPermission,livePushActions,loadOrderNotifications,saveOrderNotifications,deviceNotices,onDeviceNoticeChange}){

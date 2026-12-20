@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatchable,locationWorthSending,orderPollDelay,visiblePoll} from '../src/live/request-budget.js';
+import {dispatchable,locationWorthSending,orderPollDelay,visiblePoll,createCatalogMenuCache} from '../src/live/request-budget.js';
 
 test('las pantallas operativas no pierden frecuencia; se desacelera solo el reposo',()=>{
  assert.equal(orderPollDelay({role:'courier',profile:{available:true}}),15000);
@@ -46,4 +46,27 @@ test('no hay lecturas ocultas ni simultáneas; volver al frente actualiza de inm
  handler();release();await flush();
  assert.deepEqual(calls,[false,false,true]);
  stop();assert.equal(handler,null);
+});
+
+test('public menu cache deduplicates, expires and retries failed requests',async()=>{
+ let clock=0,calls=0;
+ const cache=createCatalogMenuCache({ttlMs:180000,now:()=>clock});
+ const load=async()=>({menu:++calls});
+ const result=await Promise.all([cache.get('a',load),cache.get('a',load)]);
+ assert.deepEqual(result,[{menu:1},{menu:1}]);
+ clock=179999;assert.deepEqual(await cache.get('a',load),{menu:1});
+ clock=180000;assert.deepEqual(await cache.get('a',load),{menu:2});
+ await assert.rejects(cache.get('b',async()=>{throw Error('offline')}),/offline/);
+ assert.deepEqual(await cache.get('b',load),{menu:3});
+});
+test('quick background/foreground changes do not duplicate public requests',async()=>{
+ const events=new EventTarget();let clock=0,visible=true,calls=0,scheduled;
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ const stop=visiblePoll({events,visible:()=>visible,delay:()=>60000,minResumeMs:60000,now:()=>clock,
+  setTimer(fn,ms){scheduled={fn,ms};return 1},clearTimer(){scheduled=null},task:async()=>{calls++}});
+ await flush();assert.equal(calls,1);
+ clock=1000;visible=false;events.dispatchEvent(new Event('visibilitychange'));
+ visible=true;events.dispatchEvent(new Event('visibilitychange'));await flush();
+ assert.equal(calls,1);assert.equal(scheduled.ms,59000);
+ clock=60000;scheduled.fn();await flush();assert.equal(calls,2);stop();
 });

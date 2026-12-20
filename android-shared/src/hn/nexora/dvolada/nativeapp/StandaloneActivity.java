@@ -43,7 +43,7 @@ public abstract class StandaloneActivity extends Activity {
  protected static final String ROLE_MODE_EXTRA="hn.nexora.dvolada.ROLE_MODE";
  private static final String HOST="dvolada-qa.dvoladanexora.workers.dev";
  private static final String ANDROID_NOTIFICATIONS="android.permission.POST_NOTIFICATIONS";
- private static final String ORDER_CHANNEL="dvolada-orders";
+ protected String orderChannel(){return "dvolada-orders";}
  private static final int PICK=2101,LOCATION=2102,SAVE=2103,NOTIFICATIONS=2104,MAX_FILE=12*1024*1024;
  private FrameLayout root;private WebView main;private ProgressBar progress;private LinearLayout problem;private Dialog popup;
  private ValueCallback<Uri[]> fileCallback;private GeolocationPermissions.Callback locationCallback;private String locationOrigin,lastUrl;
@@ -60,13 +60,31 @@ public abstract class StandaloneActivity extends Activity {
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private boolean trusted(String url){if(url==null)return false;Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);}
  private boolean own(WebView v){return trusted(v.getUrl())||(v!=main&&"about:blank".equals(v.getUrl())&&main!=null&&trusted(main.getUrl()));}
- private void configureRestaurantBars(){
+ protected void onTrustedDocument(WebView view){}
+ protected final void applyQaBars(boolean night){
+  if(!followsSystemChrome())return;
+  final android.view.Window window=getWindow();
+  final int surface=night?Color.rgb(14,23,37):Color.rgb(250,249,246);
+  root.setBackgroundColor(surface);
+  if(main!=null)main.setBackgroundColor(surface);
+  if(Build.VERSION.SDK_INT>=30){
+   int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
+    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+   window.getInsetsController().setSystemBarsAppearance(night?0:mask,mask);
+  }else{
+   window.setStatusBarColor(surface);
+   window.setNavigationBarColor(Build.VERSION.SDK_INT<26?Color.rgb(14,23,37):surface);
+   View decor=window.getDecorView();
+   int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+   if(Build.VERSION.SDK_INT>=26)mask|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+   int flags=decor.getSystemUiVisibility();
+   decor.setSystemUiVisibility(night?(flags&~mask):(flags|mask));
+  }
+ }
+ private void configureQaBars(){
   final android.view.Window window=getWindow();
   final boolean night=(getResources().getConfiguration().uiMode &
     android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
-  final int top=night?Color.rgb(14,23,37):Color.rgb(250,249,246);
-  final int bottom=Build.VERSION.SDK_INT>=26?Color.rgb(255,132,45):Color.rgb(130,49,0);
-  root.setBackgroundColor(top);
   window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
   if(Build.VERSION.SDK_INT>=29){
    window.setNavigationBarContrastEnforced(false);
@@ -76,45 +94,23 @@ public abstract class StandaloneActivity extends Activity {
    window.setDecorFitsSystemWindows(false);
    window.setStatusBarColor(Color.TRANSPARENT);
    window.setNavigationBarColor(Color.TRANSPARENT);
-   final int status=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-   final int nav=android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-   window.getInsetsController().setSystemBarsAppearance(nav|(night?0:status),status|nav);
-   final android.graphics.drawable.ColorDrawable strip=new android.graphics.drawable.ColorDrawable(bottom);
-   root.getOverlay().add(strip);
-   final android.graphics.Insets[] bars={android.graphics.Insets.NONE};
-   Runnable paint=()->{
-    int w=root.getWidth(),h=root.getHeight();
-    android.graphics.Insets n=bars[0];
-    if(n.bottom>0)strip.setBounds(0,h-n.bottom,w,h);
-    else if(n.right>0)strip.setBounds(w-n.right,0,w,h);
-    else strip.setBounds(0,0,n.left,h);
-   };
-   root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->paint.run());
    root.setOnApplyWindowInsetsListener((v,insets)->{
     android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars() |
       WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-    android.graphics.Insets bar=insets.getInsets(WindowInsets.Type.navigationBars());
     v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
-    bars[0]=bar;paint.run();
+
     v.invalidate();
     return WindowInsets.CONSUMED;
    });
-  }else{
-   // Legacy decor owns safe areas and adjustResize. Do not add extra padding.
-   window.setStatusBarColor(top);
-   window.setNavigationBarColor(bottom);
-   View decor=window.getDecorView();
-   int flags=decor.getSystemUiVisibility();
-   flags=night?flags&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:flags|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-   if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-   decor.setSystemUiVisibility(flags);
   }
+  applyQaBars(night);
+  root.requestApplyInsets();
  }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(255,249,245));
   setContentView(root);
-  if(followsSystemChrome())configureRestaurantBars();
+  if(followsSystemChrome())configureQaBars();
   else root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){@Override public WindowInsets onApplyWindowInsets(View v,WindowInsets i){v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;}});
   main=web();root.addView(main,new FrameLayout.LayoutParams(-1,-1));
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);root.addView(progress,new FrameLayout.LayoutParams(-1,dp(3),Gravity.TOP));
@@ -133,7 +129,7 @@ public abstract class StandaloneActivity extends Activity {
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return r.isForMainFrame()?route(w,r.getUrl().toString(),r.hasGesture()):!trusted(r.getUrl().toString());}
    @Override public boolean shouldOverrideUrlLoading(WebView w,String url){return route(w,url,false);}
    @Override public void onPageStarted(WebView w,String url,Bitmap icon){if(!trusted(url)&&!(w!=main&&"about:blank".equals(url)&&main!=null&&trusted(main.getUrl()))){w.stopLoading();if(w==main)error("Este enlace no pertenece a Dvolada. Usá Volver a intentar para continuar.");else if(popup!=null)popup.dismiss();return;}if(w==main){lastUrl=url;if(problem!=null)problem.setVisibility(View.GONE);if(progress!=null)progress.setVisibility(View.VISIBLE);}}
-   @Override public void onPageFinished(WebView w,String url){CookieManager.getInstance().flush();if(w==main&&progress!=null)progress.setVisibility(View.GONE);if(own(w))w.evaluateJavascript("Object.defineProperty(navigator,'standalone',{value:true,configurable:true});window.dispatchEvent(new Event('appinstalled'));window.print=function(){location.href='dvolada-native:print'};",null);}
+   @Override public void onPageFinished(WebView w,String url){CookieManager.getInstance().flush();if(w==main&&progress!=null)progress.setVisibility(View.GONE);if(w==main&&trusted(url)&&trusted(w.getUrl()))onTrustedDocument(w);if(own(w))w.evaluateJavascript("Object.defineProperty(navigator,'standalone',{value:true,configurable:true});window.dispatchEvent(new Event('appinstalled'));window.print=function(){location.href='dvolada-native:print'};",null);}
    @Override public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){if(w==main&&r.isForMainFrame())error("No pudimos conectar. Revisá Internet y volvé a intentar.");}
    @Override public void onReceivedSslError(WebView w,SslErrorHandler handler,SslError e){handler.cancel();if(w==main)error("No se pudo comprobar la conexión segura. Revisá la fecha y la conexión del teléfono.");}
   });
@@ -213,12 +209,12 @@ public abstract class StandaloneActivity extends Activity {
   return true;
  }
  private NotificationManager noticeManager(){return (NotificationManager)getSystemService(Context.NOTIFICATION_SERVICE);}
- private boolean noticeEnabled(){
+ protected final boolean noticeEnabled(){
   NotificationManager nm=noticeManager();
   if(nm==null||(Build.VERSION.SDK_INT>=33&&checkSelfPermission(ANDROID_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED))return false;
   if(Build.VERSION.SDK_INT>=24&&!nm.areNotificationsEnabled())return false;
   if(Build.VERSION.SDK_INT>=26){
-   NotificationChannel channel=nm.getNotificationChannel(ORDER_CHANNEL);
+   NotificationChannel channel=nm.getNotificationChannel(orderChannel());
    if(channel!=null&&channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
   }
   return true;
@@ -227,7 +223,7 @@ public abstract class StandaloneActivity extends Activity {
   boolean enabled=noticeEnabled();
   AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Notificaciones de Android")
    .setMessage((enabled?"El permiso está activo.":"El permiso está desactivado.")+
-    " La prueba es local. Los avisos de pedidos con la app cerrada todavía no están conectados.")
+    " La prueba es local. El permiso por sí solo no confirma la entrega de pedidos.")
    .setNegativeButton("Cerrar",null);
   if(enabled)dialog.setPositiveButton("Probar notificación",(d,w)->testLocalNotice());
   else if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(ANDROID_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -247,10 +243,12 @@ public abstract class StandaloneActivity extends Activity {
   NotificationManager nm=noticeManager();
   Notification.Builder builder;
   if(Build.VERSION.SDK_INT>=26){
-   NotificationChannel channel=new NotificationChannel(ORDER_CHANNEL,"Avisos de pedidos",NotificationManager.IMPORTANCE_DEFAULT);
+   if(nm.getNotificationChannel(orderChannel())==null){
+   NotificationChannel channel=new NotificationChannel(orderChannel(),"Avisos de pedidos",NotificationManager.IMPORTANCE_DEFAULT);
    channel.setDescription("Avisos de Dvolada");channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
    nm.createNotificationChannel(channel);
-   builder=new Notification.Builder(this,ORDER_CHANNEL);
+   }
+   builder=new Notification.Builder(this,orderChannel());
   }else builder=new Notification.Builder(this).setDefaults(Notification.DEFAULT_ALL);
   try{
    nm.notify(2401,builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Dvolada: aviso de prueba")
@@ -278,7 +276,7 @@ public abstract class StandaloneActivity extends Activity {
    }catch(Exception e){runOnUiThread(new Runnable(){@Override public void run(){toast("No se pudo guardar el archivo. Volvé a intentar.");}});}}}).start();
   }
  }
- @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==NOTIFICATIONS){showAndroidNoticeSettings();return;}if(request==LOCATION&&locationCallback!=null){boolean allowed=false;for(int r:results)if(r==PackageManager.PERMISSION_GRANTED)allowed=true;locationCallback.invoke(locationOrigin,allowed,false);locationCallback=null;}}
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==NOTIFICATIONS){if(main!=null&&own(main))onTrustedDocument(main);showAndroidNoticeSettings();return;}if(request==LOCATION&&locationCallback!=null){boolean allowed=false;for(int r:results)if(r==PackageManager.PERMISSION_GRANTED)allowed=true;locationCallback.invoke(locationOrigin,allowed,false);locationCallback=null;}}
  private void error(String message){
   if(problem==null){problem=new LinearLayout(this);problem.setOrientation(1);problem.setGravity(Gravity.CENTER);problem.setPadding(dp(28),dp(28),dp(28),dp(28));problem.setBackgroundColor(webBackground());try(InputStream input=getAssets().open("app_logo.png")){ImageView image=new ImageView(this);image.setImageBitmap(BitmapFactory.decodeStream(input));image.setScaleType(ImageView.ScaleType.FIT_CENTER);problem.addView(image,new LinearLayout.LayoutParams(-1,dp(125)));}catch(Exception ignored){}
    TextView text=new TextView(this);text.setTag("message");text.setTextSize(17);text.setGravity(Gravity.CENTER);problem.addView(text);Button retry=new Button(this);retry.setText("Volver a intentar");problem.addView(retry);retry.setOnClickListener(new View.OnClickListener(){@Override public void onClick(View v){main.loadUrl(trusted(lastUrl)?lastUrl:startUrl());}});root.addView(problem,new FrameLayout.LayoutParams(-1,-1));}

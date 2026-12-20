@@ -1,0 +1,43 @@
+name: Android native QA pilot
+on:
+  push:
+    branches: [qa/native-android-20261219]
+    paths: ['android-native/**', '.github/workflows/native-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  customer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: android-native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - run: |
+          mkdir -p assets
+          cp ../public/branding/v1.0.2/customer-logo.png assets/dvolada.png
+          bash tool/prepare-android.sh
+          for dir in android/app/src/main/res/mipmap-*; do cp ../public/branding/v1.0.2/customer-icon.png "$dir/ic_launcher.png"; done
+          sed -i '/signingConfig = signingConfigs.getByName("debug")/d' android/app/build.gradle.kts
+          flutter pub get
+          flutter test --reporter expanded
+          flutter build apk --release --target-platform android-arm64
+          mkdir output
+          cp "$(find build/app/outputs/apk/release -name '*.apk' | head -1)" output/customer.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flutter-customer
+          path: android-native/output
+          retention-days: 1

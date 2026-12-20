@@ -1,4 +1,4 @@
-name: Dvolada 1.0.11 isolated signed pilots
+name: Dvolada 1.0.12 isolated signed pilots
 on:
   push:
     branches: [qa/native-android-20261219]
@@ -14,14 +14,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: flutter-customer
-          run-id: 50624909433
+          run-id: 50628520146
           github-token: ${{ github.token }}
           path: incoming
       - uses: actions/download-artifact@v4
         with:
           pattern: flutter-*
           merge-multiple: true
-          run-id: 50624909454
+          run-id: 50628520139
           github-token: ${{ github.token }}
           path: incoming
       - uses: actions/setup-java@v4
@@ -65,18 +65,18 @@ jobs:
             test -f "incoming/$role.apk"
             "$TOOLS/aapt" dump badging "incoming/$role.apk" > "$RUNNER_TEMP/id.txt"
             grep -F "package: name='$ID'" "$RUNNER_TEMP/id.txt"
-            grep -F "versionCode='12'" "$RUNNER_TEMP/id.txt"
-            grep -F "versionName='1.0.11'" "$RUNNER_TEMP/id.txt"
+            grep -F "versionCode='13'" "$RUNNER_TEMP/id.txt"
+            grep -F "versionName='1.0.12'" "$RUNNER_TEMP/id.txt"
             "$TOOLS/zipalign" -f -P 16 4 "incoming/$role.apk" "$RUNNER_TEMP/$role-aligned.apk"
-            "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias pilot --ks-pass env:PASS --key-pass env:PASS --out "output/Dvolada-$LABEL-1.0.11-Piloto-arm64.apk" "$RUNNER_TEMP/$role-aligned.apk"
-            "$TOOLS/apksigner" verify --verbose --print-certs "output/Dvolada-$LABEL-1.0.11-Piloto-arm64.apk"
-            "$TOOLS/zipalign" -c -P 16 4 "output/Dvolada-$LABEL-1.0.11-Piloto-arm64.apk"
+            "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias pilot --ks-pass env:PASS --key-pass env:PASS --out "output/Dvolada-$LABEL-1.0.12-Piloto-arm64.apk" "$RUNNER_TEMP/$role-aligned.apk"
+            "$TOOLS/apksigner" verify --verbose --print-certs "output/Dvolada-$LABEL-1.0.12-Piloto-arm64.apk"
+            "$TOOLS/zipalign" -c -P 16 4 "output/Dvolada-$LABEL-1.0.12-Piloto-arm64.apk"
           done
           printf '%s\n' "QA only; no official package IDs; $KIND." "Native feature parity and physical push delivery are not certified." > output/README.txt
           (cd output && sha256sum *.apk > SHA256.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: Dvolada-1.0.11-Pilotos-firmados
+          name: Dvolada-1.0.12-Pilotos-firmados
           path: output/
           if-no-files-found: error
           retention-days: 14

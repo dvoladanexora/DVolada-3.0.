@@ -22,10 +22,20 @@ jobs:
         shell: bash
         run: |
           set -eu
-          if [[ -z "$SIGNING_B64" || -z "$SIGNING_PASSWORD" || -z "$FIREBASE_B64" ]]; then
-            echo "::error::Faltan referencias privadas de firma original o Firebase cliente QA; no se generarán APK."
-            exit 1
+          missing=0
+          if [[ -z "$SIGNING_B64" ]]; then
+            echo "::error::Falta DVOLADA_ANDROID_KEYSTORE_B64"
+            missing=1
           fi
+          if [[ -z "$SIGNING_PASSWORD" ]]; then
+            echo "::error::Falta DVOLADA_ANDROID_KEY_PASSWORD"
+            missing=1
+          fi
+          if [[ -z "$FIREBASE_B64" ]]; then
+            echo "::error::Falta DVOLADA_FIREBASE_CLIENT_CONFIG_B64"
+            missing=1
+          fi
+          exit "$missing"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

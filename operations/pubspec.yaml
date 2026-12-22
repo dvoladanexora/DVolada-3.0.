@@ -1,7 +1,7 @@
 name: dvolada_cliente
 description: Aplicaciones Android de Dvolada Operaciones, sin WebView.
 publish_to: none
-version: 1.0.13+14
+version: 1.0.14+15
 environment:
   sdk: '>=3.7.0 <4.0.0'
 dependencies:
@@ -10,6 +10,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_secure_storage: ^9.2.4
+  geolocator: ^13.0.4
 dev_dependencies:
   flutter_test:
     sdk: flutter

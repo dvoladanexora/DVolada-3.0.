@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/access_page.dart';
 import 'core/api.dart';
 import 'core/push.dart';
+import 'core/failure_report.dart';
 import 'core/spot_page.dart';
 import 'account/account_page.dart';
 import 'orders/orders_page.dart';
@@ -301,6 +302,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           ),
                           if (api.signedIn)
                             Card(child: ListTile(leading: const Icon(Icons.notifications_outlined), title: const Text('Notificaciones'), trailing: const Icon(Icons.chevron_right), onTap: () => showPushSettings(context, push))),
+                          if (api.signedIn)
+                            Card(child: ListTile(leading: const Icon(Icons.bug_report_outlined), title: const Text('Reportar fallo'), trailing: const Icon(Icons.chevron_right), onTap: () => showFailureReport(context, api, 'customer'))),
                           if (api.signedIn)
                             Card(
                               child: ListTile(

@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 /// Uses exactly the destinations supplied by the restaurant screen, with equal
 /// flexible hit areas. No empty slots are reserved for unsupported features.
 class RestaurantTaskBar extends StatelessWidget {
-  const RestaurantTaskBar({super.key,required this.selectedIndex,required this.onSelected});
+  const RestaurantTaskBar({super.key,required this.selectedIndex,required this.onSelected,this.destinations=const [0,1,2,3]});
   final int selectedIndex;
+  final List<int> destinations;
   final ValueChanged<int>? onSelected;
-  static const labels=['Pedidos','Cocina','Menú'];
-  static const icons=[Icons.receipt_long,Icons.soup_kitchen,Icons.menu_book];
+  static const labels=['Pedidos','Cocina','Menú','Caja'];
+  static const icons=[Icons.receipt_long,Icons.soup_kitchen,Icons.menu_book,Icons.point_of_sale];
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +19,7 @@ class RestaurantTaskBar extends StatelessWidget {
         final horizontal=box.maxWidth>=600&&MediaQuery.textScalerOf(context).scale(14)<=21;
         return Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:4),
           child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-            for(int i=0;i<labels.length;i++)Expanded(
+            for(final i in destinations)Expanded(
               child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
                 child:Semantics(button:true,selected:selectedIndex==i,
                   child:Material(

@@ -42,3 +42,55 @@ jobs:
           name: flutter-customer
           path: android-native/output
           retention-days: 1
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Sign clean-install pilots with an isolated temporary test certificate
+        shell: bash
+        env:
+          STABLE_PILOT_KEY: ${{ secrets.DVOLADA_PILOT_KEYSTORE_B64 }}
+          STABLE_PILOT_PASSWORD: ${{ secrets.DVOLADA_PILOT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY="$RUNNER_TEMP/dvolada-pilot.p12"
+          trap 'rm -f "$KEY"' EXIT
+          if [[ -n "$STABLE_PILOT_KEY" && -n "$STABLE_PILOT_PASSWORD" ]]; then
+            printf '%s' "$STABLE_PILOT_KEY" | base64 -d > "$KEY"
+            PASS="$STABLE_PILOT_PASSWORD"
+            KIND="stable dedicated pilot certificate"
+          else
+            PASS="$(openssl rand -hex 20)"
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -storepass "$PASS" -keypass "$PASS" -alias pilot -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Dvolada QA Pilot, O=Nexora Systems, C=HN" >/dev/null 2>&1
+            KIND="temporary dedicated pilot certificate; future builds may require clean install"
+          fi
+          export PASS
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p signed-output
+          for role in customer; do
+            case "$role" in
+              customer) ID="hn.nexora.dvolada.cliente.flutterpilot"; LABEL="Cliente";;
+              restaurant) ID="hn.nexora.dvolada.restaurant.nativepilot"; LABEL="Restaurantes";;
+              courier) ID="hn.nexora.dvolada.courier.nativepilot"; LABEL="Repartidores";;
+              control) ID="hn.nexora.dvolada.control.nativepilot"; LABEL="Control";;
+            esac
+            test -f "output/$role.apk"
+            "$TOOLS/aapt" dump badging "output/$role.apk" > "$RUNNER_TEMP/id.txt"
+            grep -F "package: name='$ID'" "$RUNNER_TEMP/id.txt"
+            grep -F "versionCode='15'" "$RUNNER_TEMP/id.txt"
+            grep -F "versionName='1.0.14'" "$RUNNER_TEMP/id.txt"
+            "$TOOLS/zipalign" -f -P 16 4 "output/$role.apk" "$RUNNER_TEMP/$role-aligned.apk"
+            "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias pilot --ks-pass env:PASS --key-pass env:PASS --out "signed-output/Dvolada-$LABEL-1.0.14-Piloto-arm64.apk" "$RUNNER_TEMP/$role-aligned.apk"
+            "$TOOLS/apksigner" verify --verbose --print-certs "signed-output/Dvolada-$LABEL-1.0.14-Piloto-arm64.apk"
+            "$TOOLS/zipalign" -c -P 16 4 "signed-output/Dvolada-$LABEL-1.0.14-Piloto-arm64.apk"
+          done
+          printf '%s\n' "QA only; no official package IDs; $KIND." "Native feature parity and physical push delivery are not certified." > signed-output/README.txt
+          (cd signed-output && sha256sum *.apk > SHA256.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dvolada-customer-1.0.14-Piloto
+          path: android-native/signed-output/
+          if-no-files-found: error
+          retention-days: 14

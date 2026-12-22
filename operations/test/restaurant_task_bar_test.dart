@@ -15,17 +15,17 @@ void main(){
           await tester.pumpWidget(MaterialApp(theme:ThemeData(brightness:brightness,useMaterial3:true),
             home:MediaQuery(data:MediaQueryData(size:Size(width,760),textScaler:TextScaler.linear(scale),padding:const EdgeInsets.only(bottom:24)),child:Scaffold(body:const SizedBox.expand(),bottomNavigationBar:RestaurantTaskBar(selectedIndex:1,onSelected:(i){selection=i;})))));
           await tester.pumpAndSettle();
-          final rects=[for(int i=0;i<3;i++)tester.getRect(find.byKey(ValueKey('restaurant-task-$i')))];
+          final rects=[for(int i=0;i<4;i++)tester.getRect(find.byKey(ValueKey('restaurant-task-$i')))];
           expect(rects[0].left,closeTo(8,0.5));
           expect(rects.last.right,closeTo(width-8,0.5));
-          for(int i=0;i<3;i++){
+          for(int i=0;i<4;i++){
             expect(rects[i].width,closeTo(rects[0].width,0.5));
             expect(rects[i].height,greaterThanOrEqualTo(48));
             expect(find.text(RestaurantTaskBar.labels[i]),findsOneWidget);
             if(i>0)expect(rects[i].left-rects[i-1].right,closeTo(4,0.5));
           }
-          await tester.tap(find.byKey(const ValueKey('restaurant-task-2')));
-          expect(selection,2);
+          await tester.tap(find.byKey(const ValueKey('restaurant-task-3')));
+          expect(selection,3);
           expect(tester.takeException(),isNull);
         });
       }

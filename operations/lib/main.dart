@@ -7,6 +7,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 import 'push.dart';
 import 'restaurant_task_bar.dart';
+import 'native_modules.dart';
+import 'failure_report.dart';
+import 'courier_location.dart';
 
 const title=restaurant?'Restaurantes':admin?'Control':'Repartidores';
 void main() {
@@ -68,7 +71,29 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
  bool foreground=true;
  DateTime? fetchedAt;
  bool busy=false,boot=true; String? error; Json data={},caps={};int page=0;
- bool navigationVisible=true;
+ bool navigationVisible=true, moduleOpen=false;
+ bool get canManage=>['owner','manager'].contains(caps['staffRole']);
+ bool get canKitchen=>canManage||caps['staffRole']=='kitchen';
+ bool get canCash=>canManage||caps['staffRole']=='cashier';
+ List<int> get restaurantDestinations=>[0,if(canKitchen)1,if(canManage)2,if(canCash)3];
+ Future<void> openModule(Widget screen)async{
+   if(moduleOpen||busy)return;
+   setState(()=>moduleOpen=true);poll?.cancel();
+   try{await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>screen));}
+   finally{if(mounted){setState(()=>moduleOpen=false);schedulePoll();}}
+ }
+ Future<void> productEditor(Json? product)async{
+   if(busy||moduleOpen)return;
+   setState(()=>moduleOpen=true);poll?.cancel();
+   try{await editProduct(context,api,product);}
+   finally{if(mounted){setState(()=>moduleOpen=false);await run(fetch);}}
+ }
+ Future<void> reportFailure()async{
+   if(busy||moduleOpen)return;
+   setState(()=>moduleOpen=true);poll?.cancel();
+   try{await showFailureReport(context,api,role);}
+   finally{if(mounted){setState(()=>moduleOpen=false);schedulePoll();}}
+ }
  bool onUserScroll(UserScrollNotification notification) {
    if( keepNavigationVisible(context) || notification.depth != 0 || notification.metrics.axis != Axis.vertical || notification.direction == ScrollDirection.idle) return false;
    final show = notification.direction == ScrollDirection.forward || notification.metrics.maxScrollExtent <= 0 || notification.metrics.pixels <= notification.metrics.minScrollExtent;
@@ -86,7 +111,7 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
    else schedulePoll();
   }
  }
- bool get shouldPoll => mounted&&foreground&&api.signedIn&&!busy&&(admin||(restaurant?page!=2:page!=1));
+ bool get shouldPoll => mounted&&foreground&&api.signedIn&&!busy&&!moduleOpen&&(admin||(restaurant?page<2:page==0));
  Duration pollInterval(){
   final active=jsonRows(data['orders']).isNotEmpty||jsonRows(data['available']).isNotEmpty||(!restaurant&&jsonObject(data['profile'])['available']==1)||restaurant&&caps['onlineState']=='open';
   return Duration(seconds:error!=null||pollFailed?60:admin?45:active?15:60);
@@ -132,7 +157,7 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
   final path=admin?'admin/overview':restaurant?['restaurant/orders?view=active','restaurant/orders?view=kitchen','restaurant/products'][page]:['courier/orders','courier/history'][page];
   final owner=api.userId,view=page;
   final next=await api.get(root+path);
-  if(background&&(!mounted||busy||!foreground||owner!=api.userId||view!=page))return;
+  if(background&&(!mounted||busy||moduleOpen||!foreground||owner!=api.userId||view!=page))return;
   if(restaurant&&(!background||caps.isEmpty)) {
    final nextCaps=await api.get('${root}restaurant/capabilities');
    if(background&&(!mounted||busy||!foreground||owner!=api.userId||view!=page))return;
@@ -191,12 +216,14 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
    if(o['earningsMinor'] is num)Text("Ganancia ${lempiras(o['earningsMinor'])}"),
    if(o['totalMinor'] is num)Text(lempiras(o['totalMinor'])),
    if(!restaurant&&o['deliveryFeeMinor'] is num)Text("Envío ${lempiras(o['deliveryFeeMinor'])}"),
-   const SizedBox(height:8),Wrap(spacing:8,runSpacing:6,children:actions)
+   const SizedBox(height:8),Wrap(spacing:8,runSpacing:6,children:actions),
+   if(!restaurant&&!offer&&page==0&&o['courierResponse']=='accepted'&&['En camino','En ubicación'].contains(status))CourierLocationPanel(key:ValueKey('gps-$id'),api:api,orderId:id.toString())
   ])));
  }
  List<Widget> panel(){
   if(admin)return [
     heading('Resumen de operaciones'),
+    FilledButton.tonalIcon(onPressed:busy?null:()=>openModule(ControlReportsPage(api:api)),icon:const Icon(Icons.bug_report_outlined),label:const Text('Reportes de fallos')),
     LayoutBuilder(builder:(context,constraints){
       final columns=constraints.maxWidth>=900?4:constraints.maxWidth>=640?3:constraints.maxWidth>=300?2:1;
       final width=(constraints.maxWidth-(columns-1)*12)/columns;
@@ -227,9 +254,10 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
   ];
   final available=jsonObject(data['profile'])['available']==1;
   return [
-   if(restaurant)...[heading(api.shopName),Wrap(spacing:8,children:[for(final e in {'open':'Abierto','paused':'Pausado','closed':'Cerrado'}.entries)ChoiceChip(label:Text(e.value),selected:caps['onlineState']==e.key,onSelected:busy?null:(_)=>change(e.value,'restaurant/availability',{'state':e.key}))])],
+   Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:busy?null:reportFailure,icon:const Icon(Icons.bug_report_outlined),label:const Text('Reportar fallo'))),
+   if(restaurant)...[heading(api.shopName),if(canManage)Wrap(spacing:8,children:[for(final e in {'open':'Abierto','paused':'Pausado','closed':'Cerrado'}.entries)ChoiceChip(label:Text(e.value),selected:caps['onlineState']==e.key,onSelected:busy?null:(_)=>change(e.value,'restaurant/availability',{'state':e.key}))])],
    if(!restaurant&&page==0&&data['profile']!=null)Card(child:SwitchListTile(secondary:Icon(available?Icons.delivery_dining:Icons.pause_circle_outline),title:Text(available?'Disponible para entregas':'No disponible'),subtitle:Text(available?'Podés recibir ofertas de pedidos.':'Activá tu disponibilidad para recibir ofertas.'),value:available,onChanged:busy?null:(v)=>change(v?'Conectarme':'Desconectarme','courier/availability',{'available':v}))),
-   if(restaurant&&page==2)...[heading('Menú'),for(final p in jsonRows(data['products']))Card(child:ListTile(title:Text(p['name'].toString()),subtitle:Text(p['category']?.toString()??''),trailing:Text(lempiras(minor(p['price_minor']??p['priceMinor'])))))]
+   if(restaurant&&page==2)...[heading('Menú'),FilledButton.icon(onPressed:busy?null:()=>productEditor(null),icon:const Icon(Icons.add),label:const Text('Nuevo producto')),for(final p in jsonRows(data['products']))Card(child:ListTile(title:Text(p['name'].toString()),subtitle:Text('${p['category']??''} · ${p['available']==1||p['available']==true?'Disponible':'No disponible'}'),trailing:Text(lempiras(minor(p['price_minor']??p['priceMinor']))),onTap:busy?null:()=>productEditor(p)))]
    else ...[if(jsonRows(data['available']).isNotEmpty)heading('Ofertas'),for(final o in jsonRows(data['available']))order(o,offer:true),
    heading(page==0?'Pedidos activos':restaurant?'Cocina':'Historial'),
    if(!busy&&error==null&&jsonRows(data['orders']).isEmpty)const Text('Sin pedidos en esta vista.'),
@@ -245,6 +273,6 @@ class _Desk extends State<Desk> with WidgetsBindingObserver {
  if(!boot&&!signed)...[const SizedBox(height:30),Image.asset('assets/dvolada.png',height:118),heading('Ingresar a $title'),if(admin)const Text('Usá el código temporal generado en Control con tu cuenta autorizada.')else TextField(controller:mail,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Correo electrónico')),const SizedBox(height:14),TextField(controller:secret,obscureText:true,autocorrect:false,enableSuggestions:false,onSubmitted:(_)=>login(),decoration:InputDecoration(labelText:admin?'Código temporal':'Contraseña')),const SizedBox(height:18),if(error!=null)OutlinedButton(onPressed:busy?null:()=>run(()async{if(await api.restore()){await fetch();unawaited(push.refresh());}}),child:const Text('Reintentar sesión guardada')),FilledButton(onPressed:busy?null:login,child:const Text('Ingresar')),const SizedBox(height:18),const Text('Dvolada · Piloto de Pruebas',textAlign:TextAlign.center)],
  if(signed)...panel()
  ])))))),
- bottomNavigationBar:!signed||admin?null:AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),alignment:Alignment.bottomCenter,child:navigationVisible||keepNavigationVisible(context)?(restaurant?RestaurantTaskBar(selectedIndex:page,onSelected:busy?null:(i){if(i==page)return;page=i;navigationVisible=true;data={};run(fetch);}):NavigationBar(selectedIndex:page,labelBehavior:MediaQuery.sizeOf(context).width<360||MediaQuery.textScalerOf(context).scale(14)>18?NavigationDestinationLabelBehavior.onlyShowSelected:NavigationDestinationLabelBehavior.alwaysShow,onDestinationSelected:(i){if(!busy){page=i;navigationVisible=true;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),] )):const SizedBox.shrink()));
+ bottomNavigationBar:!signed||admin?null:AnimatedSize(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),alignment:Alignment.bottomCenter,child:navigationVisible||keepNavigationVisible(context)?(restaurant?RestaurantTaskBar(destinations:restaurantDestinations,selectedIndex:page,onSelected:busy?null:(i){if(i==3){openModule(RestaurantCashPage(api:api));return;}if(i==page)return;page=i;navigationVisible=true;data={};run(fetch);}):NavigationBar(selectedIndex:page,labelBehavior:MediaQuery.sizeOf(context).width<360||MediaQuery.textScalerOf(context).scale(14)>18?NavigationDestinationLabelBehavior.onlyShowSelected:NavigationDestinationLabelBehavior.alwaysShow,onDestinationSelected:(i){if(!busy){page=i;navigationVisible=true;data={};run(fetch);}},destinations:[const NavigationDestination(icon:Icon(Icons.receipt_long),label:'Pedidos'),NavigationDestination(icon:Icon(restaurant?Icons.soup_kitchen:Icons.history),label:restaurant?'Cocina':'Historial'),] )):const SizedBox.shrink()));
  }
 }
